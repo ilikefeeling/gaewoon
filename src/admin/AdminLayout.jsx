@@ -113,7 +113,7 @@ const AdminLayout = () => {
             <aside className="w-64 bg-[#171B24] border-r border-gray-800 flex flex-col shrink-0">
                 <div className="p-6 border-b border-gray-800 flex items-center gap-2.5">
                     <div className="w-8 h-8 rounded-lg bg-rose-500 text-white font-serif font-bold flex items-center justify-center text-sm">
-                        印
+                        德
                     </div>
                     <div>
                         <h1 className="text-base font-bold text-white leading-none">더 덕 ADMIN</h1>

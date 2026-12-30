@@ -98,7 +98,7 @@ const HookLanding = ({
                         className="w-8 h-8 rounded-lg bg-hanji-cinnabar text-hanji-bg flex items-center justify-center font-serif font-bold text-sm shadow-hanji-card"
                         aria-hidden="true"
                     >
-                        印
+                        德
                     </div>
                     <div className="flex items-baseline gap-1.5">
                         <span className="font-serif font-bold text-lg tracking-tight text-hanji-ink">더 덕</span>
