@@ -9,6 +9,7 @@ export const ChargeRitual = ({ situationId, sajuProfile, onComplete, onCancel })
     const [progress, setProgress] = useState(0);
     const [isHolding, setIsHolding] = useState(false);
     const timerRef = useRef(null);
+    const completeTimerRef = useRef(null);
     const completedRef = useRef(false);
 
     const chip = SITUATION_CHIPS.find((c) => c.id === situationId) || SITUATION_CHIPS[0];
@@ -20,7 +21,7 @@ export const ChargeRitual = ({ situationId, sajuProfile, onComplete, onCancel })
         clearInterval(timerRef.current);
         setProgress(100);
         Bridge.vibrate(80);
-        setTimeout(() => onComplete(), 300);
+        completeTimerRef.current = setTimeout(() => onComplete(), 300);
     };
 
     const startHold = () => {
@@ -46,7 +47,10 @@ export const ChargeRitual = ({ situationId, sajuProfile, onComplete, onCancel })
         clearInterval(timerRef.current);
     };
 
-    useEffect(() => () => clearInterval(timerRef.current), []);
+    useEffect(() => () => {
+        clearInterval(timerRef.current);
+        clearTimeout(completeTimerRef.current);
+    }, []);
 
     const statusCopy = progress < 35
         ? sajuProfile
@@ -175,13 +179,19 @@ export const TalismanReveal = ({
         return () => window.removeEventListener('bankConfigUpdated', onBankUpdate);
     }, []);
 
+    const closeMailModal = () => {
+        setShowMailModal(false);
+        setCompletedOrder(null);
+        setPrivacyAgreed(false);
+        setRefundAgreed(false);
+        setOpenConsentDetail(null);
+        setOrderError('');
+    };
+
     useEffect(() => {
         if (!showMailModal) return undefined;
         const onEsc = (e) => {
-            if (e.key === 'Escape') {
-                setShowMailModal(false);
-                setCompletedOrder(null);
-            }
+            if (e.key === 'Escape') closeMailModal();
         };
         window.addEventListener('keydown', onEsc);
         return () => window.removeEventListener('keydown', onEsc);
@@ -451,7 +461,7 @@ export const TalismanReveal = ({
                             className="w-full py-2.5 rounded-xl bg-hanji-bg hover:bg-hanji-warm text-hanji-muted hover:text-hanji-ink text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors"
                         >
                             <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
-                            <span>다른 마음으로 다시 간직하기</span>
+                            <span>다른 주제·다짐으로 다시 만들기</span>
                         </button>
                     </div>
 
@@ -482,19 +492,13 @@ export const TalismanReveal = ({
                     aria-modal="true"
                     aria-labelledby="mail-modal-title"
                     onClick={(e) => {
-                        if (e.target === e.currentTarget) {
-                            setShowMailModal(false);
-                            setCompletedOrder(null);
-                        }
+                        if (e.target === e.currentTarget) closeMailModal();
                     }}
                 >
                     <div className="w-full max-w-md max-h-[90vh] overflow-y-auto custom-scroll bg-hanji-surface rounded-t-3xl sm:rounded-3xl p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] border border-hanji-border shadow-hanji-lg animate-slide-up space-y-4 relative">
                         <button
                             type="button"
-                            onClick={() => {
-                                setShowMailModal(false);
-                                setCompletedOrder(null);
-                            }}
+                            onClick={closeMailModal}
                             aria-label="밀봉 등기 안내 닫기"
                             className="absolute top-4 right-4 p-2 rounded-full text-hanji-muted hover:bg-hanji-warm"
                         >

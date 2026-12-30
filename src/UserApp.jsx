@@ -199,6 +199,7 @@ function UserApp() {
             keyword: incomingGift.keyword,
             recipientName: incomingGift.recipientName,
             isReceivedGift: true,
+            fingerprint: `gift|${incomingGift.situationId}|${(incomingGift.recipientName || '').trim()}|${(incomingGift.keyword || '').trim()}`,
             serial: generateSerialNumber(),
             mission,
             peekDays: 1,
@@ -331,7 +332,18 @@ function UserApp() {
         });
     };
 
-    const handleLogout = () => {
+    const handleLogout = async () => {
+        try {
+            if (window.Kakao?.Auth?.getAccessToken?.()) {
+                window.Kakao.Auth.logout(() => {});
+            }
+            const { auth } = await import('./firebase');
+            if (auth.currentUser) {
+                await auth.signOut().catch(() => {});
+            }
+        } catch {
+            // Non-critical sign-out skip
+        }
         setIsLoggedIn(false);
         localStorage.removeItem('gaewoon_logged_in');
         showToast('로그아웃되었습니다.');
@@ -339,12 +351,22 @@ function UserApp() {
 
     const handleWithdrawAccount = async () => {
         try {
+            if (window.Kakao?.Auth?.getAccessToken?.()) {
+                await new Promise((resolve) => {
+                    window.Kakao.API.request({
+                        url: '/v1/user/unlink',
+                        success: () => resolve(),
+                        fail: () => resolve(),
+                    });
+                });
+            }
             const [{ auth, firestore }, { doc, deleteDoc }] = await Promise.all([
                 import('./firebase'),
                 import('firebase/firestore'),
             ]);
             if (auth.currentUser) {
                 await deleteDoc(doc(firestore, 'users', auth.currentUser.uid)).catch(() => {});
+                await auth.signOut().catch(() => {});
             }
         } catch {
             // Non-critical cleanup
@@ -430,6 +452,8 @@ function UserApp() {
                         onBackHome={() => setView('hook')}
                         onStartReplyGift={() => {
                             setTargetMode('other');
+                            setKeyword('');
+                            setSajuForm((prev) => ({ ...prev, name: '' }));
                             setView('saju');
                         }}
                         onShowToast={showToast}

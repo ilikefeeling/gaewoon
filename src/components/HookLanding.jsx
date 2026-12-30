@@ -54,9 +54,41 @@ const HookLanding = ({
     const [isPaused, setIsPaused] = useState(false);
     const [manualPaused, setManualPaused] = useState(false);
     const [isReelMuted, setIsReelMuted] = useState(true);
+    const [isReelPlaying, setIsReelPlaying] = useState(false);
     const touchStartX = useRef(null);
     const reelSectionRef = useRef(null);
     const reelVideoRef = useRef(null);
+
+    // 2.3MB 릴스 영상은 뷰포트 진입 시에만 로드·재생 (초기 모바일 로딩 최적화 + 저모션 시 자동재생 차단)
+    useEffect(() => {
+        const video = reelVideoRef.current;
+        if (!video || typeof IntersectionObserver === 'undefined') return undefined;
+        const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+        const io = new IntersectionObserver(
+            ([entry]) => {
+                if (entry.isIntersecting && !reduced) {
+                    video.play().then(() => setIsReelPlaying(true)).catch(() => {});
+                } else {
+                    video.pause();
+                    setIsReelPlaying(false);
+                }
+            },
+            { rootMargin: '120px', threshold: 0.25 }
+        );
+        io.observe(video);
+        return () => io.disconnect();
+    }, []);
+
+    const toggleReelPlay = () => {
+        const video = reelVideoRef.current;
+        if (!video) return;
+        if (video.paused) {
+            video.play().then(() => setIsReelPlaying(true)).catch(() => {});
+        } else {
+            video.pause();
+            setIsReelPlaying(false);
+        }
+    };
 
     const total = cards.length;
     const activeIdx = ((rotationStep % total) + total) % total;
@@ -136,22 +168,22 @@ const HookLanding = ({
                     </div>
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
                     <button
                         type="button"
                         onClick={scrollToReel}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-hanji-celadon-soft/80 border border-hanji-celadon/25 text-xs font-bold text-hanji-celadon hover:bg-hanji-celadon hover:text-white transition-colors"
+                        className="inline-flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-full bg-hanji-celadon-soft/80 border border-hanji-celadon/25 text-xs font-bold text-hanji-celadon hover:bg-hanji-celadon hover:text-white transition-colors whitespace-nowrap shrink-0"
                     >
-                        <Film className="w-3.5 h-3.5" aria-hidden="true" />
-                        <span>15초 릴스</span>
+                        <Film className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                        <span><span className="hidden sm:inline">15초 </span>릴스</span>
                     </button>
                     <button
                         type="button"
                         onClick={onOpenStorage}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-hanji-surface border border-hanji-border text-xs font-semibold text-hanji-ink hover:border-hanji-celadon hover:text-hanji-celadon transition-colors shadow-hanji-card"
+                        className="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-1.5 rounded-full bg-hanji-surface border border-hanji-border text-xs font-semibold text-hanji-ink hover:border-hanji-celadon hover:text-hanji-celadon transition-colors shadow-hanji-card whitespace-nowrap shrink-0"
                     >
-                        <Lock className="w-3.5 h-3.5 text-hanji-celadon" aria-hidden="true" />
-                        <span>비밀 보관함</span>
+                        <Lock className="w-3.5 h-3.5 text-hanji-celadon shrink-0" aria-hidden="true" />
+                        <span><span className="hidden sm:inline">비밀 </span>보관함</span>
                         <span className="px-1.5 py-0.5 rounded-full bg-hanji-celadon-soft text-hanji-celadon text-[11px] font-bold tabular-nums">
                             {savedTalismans.length}
                         </span>
@@ -220,6 +252,12 @@ const HookLanding = ({
                     onPointerLeave={(e) => {
                         if (e.pointerType === 'mouse') setIsPaused(false);
                     }}
+                    onFocus={(e) => {
+                        if (e.target.matches?.(':focus-visible')) setIsPaused(true);
+                    }}
+                    onBlur={(e) => {
+                        if (!e.currentTarget.contains(e.relatedTarget)) setIsPaused(false);
+                    }}
                     onTouchStart={(e) => {
                         touchStartX.current = e.touches[0].clientX;
                     }}
@@ -278,7 +316,7 @@ const HookLanding = ({
                                         onClick={() => handleCardSelect(card, offset)}
                                         style={{
                                             transform: `rotateY(${cardAngle}deg) translateZ(var(--orbit-r))`,
-                                            opacity: isCenter ? 1 : isSide ? 0.85 : 0.08,
+                                            opacity: isCenter ? 1 : isSide ? 0.85 : 0,
                                             background: card.cardGradient,
                                             borderColor: card.cardBorder,
                                         }}
@@ -406,14 +444,23 @@ const HookLanding = ({
                             ref={reelVideoRef}
                             src="/thethek-trailer.mp4"
                             poster="/thethek-trailer-poster.jpg"
-                            autoPlay
                             muted={isReelMuted}
                             loop
                             playsInline
-                            preload="metadata"
+                            preload="none"
+                            aria-label="THE 덕 15초 브랜드 릴스 영상"
                             onClick={toggleReelMute}
                             className="w-full h-full object-cover cursor-pointer"
                         />
+                        <button
+                            type="button"
+                            onClick={toggleReelPlay}
+                            aria-label={isReelPlaying ? '릴스 일시정지' : '릴스 재생'}
+                            aria-pressed={!isReelPlaying}
+                            className="absolute bottom-3.5 left-3.5 w-9 h-9 rounded-full bg-black/55 hover:bg-black/75 backdrop-blur-sm text-white flex items-center justify-center transition-colors"
+                        >
+                            {isReelPlaying ? <Pause className="w-3.5 h-3.5" aria-hidden="true" /> : <Play className="w-3.5 h-3.5" aria-hidden="true" />}
+                        </button>
                         <button
                             type="button"
                             onClick={toggleReelMute}
@@ -441,28 +488,28 @@ const HookLanding = ({
                         rel="noopener noreferrer"
                         className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white/85 border border-hanji-border text-xs font-semibold text-hanji-muted hover:text-hanji-celadon hover:border-hanji-celadon/40 transition-colors shadow-hanji-card"
                     >
-                        <span>Instagram @ilike22333 릴스 보기</span>
+                        <span>THE 덕 공식 Instagram 릴스 보기</span>
                         <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
                     </a>
                 </section>
 
                 {/* 하단 1줄 안심 문구 + 초미니 법적 고지 링크 */}
-                <footer className="space-y-1.5 text-center">
+                <footer className="space-y-1 text-center">
                     <p className="flex items-center justify-center gap-1.5 text-xs text-hanji-muted">
                         <ShieldCheck className="w-3.5 h-3.5 text-hanji-celadon shrink-0" aria-hidden="true" />
                         <span>사주 맞춤 제작·확인 무료 · 비밀 보관함에 영구 보관할 때만 카카오 1초 로그인</span>
                     </p>
                     {onOpenLegal && (
-                        <div className="flex items-center justify-center gap-2 text-[11px] text-hanji-muted/75">
-                            <button type="button" onClick={() => onOpenLegal('terms')} className="hover:text-hanji-celadon transition-colors">
+                        <div className="flex items-center justify-center gap-1.5 text-[11px] text-hanji-muted">
+                            <button type="button" onClick={() => onOpenLegal('terms')} className="py-1.5 px-1 hover:text-hanji-celadon transition-colors">
                                 이용약관
                             </button>
                             <span aria-hidden="true">·</span>
-                            <button type="button" onClick={() => onOpenLegal('privacy')} className="font-semibold hover:text-hanji-celadon transition-colors">
+                            <button type="button" onClick={() => onOpenLegal('privacy')} className="py-1.5 px-1 font-semibold hover:text-hanji-celadon transition-colors">
                                 개인정보처리방침
                             </button>
                             <span aria-hidden="true">·</span>
-                            <button type="button" onClick={() => onOpenLegal('business')} className="hover:text-hanji-celadon transition-colors">
+                            <button type="button" onClick={() => onOpenLegal('business')} className="py-1.5 px-1 hover:text-hanji-celadon transition-colors">
                                 사업자 정보
                             </button>
                         </div>

@@ -136,7 +136,7 @@ const StorageView = ({
                                             <span className="w-8 h-8 rounded-lg bg-hanji-cinnabar text-hanji-bg font-serif font-bold text-sm flex items-center justify-center">
                                                 {chip.hanja}
                                             </span>
-                                            <span className="text-[10px] font-serif text-hanji-muted mt-1.5">봉인</span>
+                                            <span className="text-[10px] font-serif text-hanji-muted mt-1.5">간직</span>
                                         </div>
 
                                         <div className="flex-1 min-w-0 space-y-1.5">
@@ -263,8 +263,8 @@ const StorageView = ({
 
                 {/* 로그인 상태일 때만 노출되는 초미니 로그아웃 · 탈퇴 경로 */}
                 {isLoggedIn && (
-                    <div className="pt-2 pb-4 flex flex-wrap items-center justify-center gap-3 text-[11px] text-hanji-muted">
-                        <button type="button" onClick={onLogout} className="hover:text-hanji-ink transition-colors">
+                    <div className="pt-2 pb-4 flex flex-wrap items-center justify-center gap-2 text-[11px] text-hanji-muted">
+                        <button type="button" onClick={onLogout} className="py-1.5 px-1.5 hover:text-hanji-ink transition-colors">
                             로그아웃
                         </button>
                         <span aria-hidden="true">·</span>
@@ -276,11 +276,11 @@ const StorageView = ({
                                         setConfirmWithdraw(false);
                                         onWithdrawAccount?.();
                                     }}
-                                    className="font-bold text-hanji-cinnabar underline"
+                                    className="py-1.5 px-1 font-bold text-hanji-cinnabar underline"
                                 >
                                     보관함 정보 영구 삭제 확인
                                 </button>
-                                <button type="button" onClick={() => setConfirmWithdraw(false)} className="hover:text-hanji-ink">
+                                <button type="button" onClick={() => setConfirmWithdraw(false)} className="py-1.5 px-1 hover:text-hanji-ink">
                                     취소
                                 </button>
                             </span>
@@ -288,7 +288,7 @@ const StorageView = ({
                             <button
                                 type="button"
                                 onClick={() => setConfirmWithdraw(true)}
-                                className="hover:text-hanji-cinnabar transition-colors"
+                                className="py-1.5 px-1.5 hover:text-hanji-cinnabar transition-colors"
                             >
                                 보관함 탈퇴
                             </button>
@@ -304,7 +304,7 @@ const StorageView = ({
                     style={{ overscrollBehavior: 'contain' }}
                     role="dialog"
                     aria-modal="true"
-                    aria-label="비밀 부적 열람"
+                    aria-labelledby="peek-modal-title"
                     onClick={(e) => {
                         if (e.target === e.currentTarget) setActivePeekItem(null);
                     }}
@@ -321,7 +321,7 @@ const StorageView = ({
 
                         <div className="text-center space-y-0.5 pt-1">
                             <div className="text-[11px] font-bold text-hanji-celadon">HOLD TO PEEK · 나만 확인</div>
-                            <h3 className="font-serif font-bold text-lg text-hanji-ink">
+                            <h3 id="peek-modal-title" className="font-serif font-bold text-lg text-hanji-ink">
                                 {activePeekItem.headline || resolveChip(activePeekItem).headline}
                             </h3>
                         </div>
@@ -369,7 +369,7 @@ const StorageView = ({
                         </div>
 
                         <p className="text-xs text-hanji-muted text-center">
-                            {isHoldingPeek ? '손을 떼면 즉시 다시 봉인됩니다' : '남에게 보이지 않을 때 기운이 온전히 발효됩니다'}
+                            {isHoldingPeek ? '손을 떼면 즉시 다시 안전하게 닫힙니다' : '남에게 보이지 않을 때 기운이 온전히 발효됩니다'}
                         </p>
                     </div>
                 </div>

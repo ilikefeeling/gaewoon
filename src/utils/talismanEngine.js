@@ -1,4 +1,4 @@
-// 개운당 — 희망의 여명(黎明) 도안 엔진 (1080×1620 고해상도 2:3 엽서 비율)
+// THE 덕 (Thethek) — 144만 종 사주·일진 파라메트릭 도안 엔진 (1080×1620 고해상도 2:3 엽서 비율)
 // 떠오르는 아침 해와 서운(瑞雲), 만개하는 황금 모란, 일월오봉 상승, 봄빛 매화 + 맑은 홍옥 낙관
 
 import { SITUATION_CHIPS, getTodayIljin, computeDesignCode } from './luck_logic';
@@ -463,7 +463,7 @@ export const renderTalismanToCanvas = (canvas, options = {}) => {
         keyword = '',
         recipientName = '',
         sajuProfile = null,
-        serial = 'SEAL-261230-001',
+        serial = 'THE-261230-0001',
         isForOther = false,
         designCode = null,
     } = options;

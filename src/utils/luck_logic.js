@@ -1,4 +1,4 @@
-// 개운당 — 나만 열어보는 비밀 봉인 부적 (만세력 일진 + 고요한 심적 안정 문구 + Admin 호환)
+// THE 덕 (Thethek) — 나만 열어보는 비밀 간직 부적 (만세력 일진 + 고요한 심적 안정 문구 + Admin 호환)
 
 export const SITUATION_CHIPS = [
     {
@@ -225,7 +225,7 @@ export const SITUATION_CHIPS = [
 
 // 소중한 사람 대상 프로필
 export const RECIPIENT_PROFILES = [
-    { id: 'partner', label: '부부·연인', defaultName: '여보', suggestedTheme: 'wealth', placeholder: '예: 승진 기원, 안전운전, 일의 평안' },
+    { id: 'partner', label: '부부·연인', defaultName: '소중한 분', suggestedTheme: 'wealth', placeholder: '예: 승진 기원, 안전운전, 일의 평안' },
     { id: 'child', label: '우리 아이', defaultName: '우리 아이', suggestedTheme: 'exam', placeholder: '예: 건강하게 자라기, 시험 합격, 좋은 친구' },
     { id: 'parents', label: '부모님', defaultName: '부모님', suggestedTheme: 'ward', placeholder: '예: 늘 건강하시기, 평안한 하루, 무탈 여행' },
     { id: 'friend', label: '친구', defaultName: '친구', suggestedTheme: 'romance', placeholder: '예: 원하는 이직 성공, 따뜻한 인연, 행복하기' },
@@ -386,71 +386,8 @@ export const calculateSajuProfile = ({
     };
 };
 
-// 24절기(약 15일 주기) 산출 — 같은 절기 내 중복 차단, 새 절기가 열리면 새 기운의 고유 부적 발행
-const SOLAR_TERMS = [
-    { m: 1, d: 5, kr: '소한', hanja: '小寒' },
-    { m: 1, d: 20, kr: '대한', hanja: '大寒' },
-    { m: 2, d: 4, kr: '입춘', hanja: '立春' },
-    { m: 2, d: 19, kr: '우수', hanja: '雨水' },
-    { m: 3, d: 5, kr: '경칩', hanja: '驚蟄' },
-    { m: 3, d: 20, kr: '춘분', hanja: '春分' },
-    { m: 4, d: 4, kr: '청명', hanja: '清明' },
-    { m: 4, d: 20, kr: '곡우', hanja: '穀雨' },
-    { m: 5, d: 5, kr: '입하', hanja: '立夏' },
-    { m: 5, d: 21, kr: '소만', hanja: '小滿' },
-    { m: 6, d: 5, kr: '망종', hanja: '芒種' },
-    { m: 6, d: 21, kr: '하지', hanja: '夏至' },
-    { m: 7, d: 7, kr: '소서', hanja: '小暑' },
-    { m: 7, d: 22, kr: '대서', hanja: '大暑' },
-    { m: 8, d: 7, kr: '입추', hanja: '立秋' },
-    { m: 8, d: 23, kr: '처서', hanja: '處暑' },
-    { m: 9, d: 7, kr: '백로', hanja: '白露' },
-    { m: 9, d: 22, kr: '추분', hanja: '秋分' },
-    { m: 10, d: 8, kr: '한로', hanja: '寒露' },
-    { m: 10, d: 23, kr: '상강', hanja: '霜降' },
-    { m: 11, d: 7, kr: '입동', hanja: '立冬' },
-    { m: 11, d: 22, kr: '소설', hanja: '小雪' },
-    { m: 12, d: 7, kr: '대설', hanja: '大雪' },
-    { m: 12, d: 21, kr: '동지', hanja: '冬至' },
-];
-
-export const getCurrentSolarTerm = (date = new Date()) => {
-    const y = date.getFullYear();
-    const md = (date.getMonth() + 1) * 100 + date.getDate();
-    let idx = 23; // 1월 1~4일은 전년도 동지(23)
-    let termYear = y;
-    if (md < SOLAR_TERMS[0].m * 100 + SOLAR_TERMS[0].d) {
-        idx = 23;
-        termYear = y - 1;
-    } else {
-        for (let i = SOLAR_TERMS.length - 1; i >= 0; i--) {
-            if (md >= SOLAR_TERMS[i].m * 100 + SOLAR_TERMS[i].d) {
-                idx = i;
-                break;
-            }
-        }
-    }
-    const cur = SOLAR_TERMS[idx];
-    const nextIdx = (idx + 1) % 24;
-    const next = SOLAR_TERMS[nextIdx];
-    const nextYear = nextIdx === 0 && idx === 23 && termYear === y ? y + 1 : y;
-    const nextDate = new Date(nextYear, next.m - 1, next.d);
-    const curMidnight = new Date(y, date.getMonth(), date.getDate());
-    const daysUntilNext = Math.max(1, Math.round((nextDate - curMidnight) / 86400000));
-
-    return {
-        idx,
-        key: `${termYear}-T${String(idx + 1).padStart(2, '0')}`,
-        kr: cur.kr,
-        hanja: cur.hanja,
-        nextKr: next.kr,
-        nextDateLabel: `${String(next.m).padStart(2, '0')}.${String(next.d).padStart(2, '0')}`,
-        daysUntilNext,
-    };
-};
-
 // 1,440,000종 고유 도안 모수: 5(주제) × 5(보완오행) × 60(사주 일주) × 4(출생 계절) × 2(성별) × 2(본인/선물) × 60(오늘 일진)
-export const TOTAL_DESIGN_POOL = 1440000;
+const TOTAL_DESIGN_POOL = 1440000;
 
 const ELEMENT_ORDER = ['wood', 'fire', 'earth', 'metal', 'water'];
 const SEASON_ORDER = ['spring', 'summer', 'autumn', 'winter'];
@@ -550,7 +487,7 @@ export const generateSerialNumber = (date = new Date()) => {
     const mm = String(date.getMonth() + 1).padStart(2, '0');
     const dd = String(date.getDate()).padStart(2, '0');
     const rand = String(Math.floor(100 + Math.random() * 900));
-    return `SEAL-${yy}${mm}${dd}-${rand}`;
+    return `THE-${yy}${mm}${dd}-${rand}`;
 };
 
 export const pickSituationMission = (situationId, keyword = '') => {

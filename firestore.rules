@@ -1,11 +1,11 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // 관리자 판별 (Firebase Auth Custom Claim 또는 환경별 관리자 이메일)
+    // 관리자 판별 (Custom Claim admin == true 또는 운영자 전용 계정 이메일)
     function isAdmin() {
       return request.auth != null && (
         request.auth.token.admin == true ||
-        request.auth.token.email_verified == true
+        (request.auth.token.email_verified == true && request.auth.token.email == 'ilikefeeling@gmail.com')
       );
     }
 
@@ -15,18 +15,20 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
-    // 실물 등기 주문: 누구나 신규 생성(입금 대기 상태 + 필수 필드 검증) 가능, 열람/수정은 관리자 전용
+    // 실물 등기 주문: 누구나 신규 생성(입금 대기 + 고정 금액 + 필수 필드/길이 + 동의 검증), 열람/수정은 관리자 전용
     match /physical_orders/{orderId} {
       allow create: if
         request.resource.data.status == 'pending_deposit' &&
-        request.resource.data.amount is number &&
-        request.resource.data.amount >= 1000 &&
+        request.resource.data.amount == 50000 &&
         request.resource.data.receiver is string &&
         request.resource.data.receiver.size() > 0 &&
+        request.resource.data.receiver.size() <= 50 &&
         request.resource.data.phone is string &&
         request.resource.data.phone.size() > 0 &&
+        request.resource.data.phone.size() <= 30 &&
         request.resource.data.address is string &&
         request.resource.data.address.size() > 0 &&
+        request.resource.data.address.size() <= 200 &&
         request.resource.data.privacyAgreed == true &&
         request.resource.data.refundPolicyAgreed == true;
       allow read, update, delete: if isAdmin();

@@ -133,6 +133,11 @@ export const LegalModal = ({ open, initialTab = 'terms', onClose }) => {
                                 <strong>4. 이용자의 권리</strong><br />
                                 이용자는 언제든지 비밀 보관함 하단의 ‘로그아웃 · 보관함 탈퇴’ 또는 고객문의를 통해 개인정보 열람·정정·삭제를 요청할 수 있습니다.
                             </p>
+                            <p>
+                                <strong>5. 개인정보 보호책임자 및 문의처</strong><br />
+                                {BIZ_INFO.name} 개인정보 보호담당자 ({BIZ_INFO.email} / {BIZ_INFO.phone})<br />
+                                <span className="text-hanji-muted">시행일자: 2026년 12월 30일</span>
+                            </p>
                         </div>
                     )}
 

@@ -118,6 +118,7 @@ const SajuInputStep = ({
                                         <button
                                             key={prof.id}
                                             type="button"
+                                            aria-pressed={recipientRole === prof.id}
                                             onClick={() => handleSelectRecipient(prof.id)}
                                             className={`px-3 py-1.5 rounded-full text-xs font-bold border transition-colors ${
                                                 recipientRole === prof.id
@@ -306,7 +307,7 @@ const SajuInputStep = ({
                                     <strong>내일 새 일진 {tomorrowIljin.nameKr}({tomorrowIljin.hanja} · 00:00)</strong>에 새로운 기운의 부적을 발행해 보세요.
                                 </p>
                                 <p className="text-[11px] text-hanji-muted">
-                                    오늘은 다른 주제(풍요·인연·성취·여행)나 소중한 분의 부적을 바로 만드실 수 있습니다.
+                                    오늘은 다른 주제({SITUATION_CHIPS.filter((c) => c.id !== situationId).map((c) => c.shortLabel).join('·')})나 소중한 분의 부적을 바로 만드실 수 있습니다.
                                 </p>
                             </div>
                             <button

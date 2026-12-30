@@ -115,7 +115,11 @@ const getDevAdminCache = () => {
 };
 
 export const createPhysicalOrder = async (payload) => {
+    if (!payload.privacyAgreed || !payload.refundPolicyAgreed) {
+        throw new Error('개인정보 수집·이용 및 맞춤 제작 청약철회 기준에 모두 동의해 주세요.');
+    }
     const bank = getBankConfig();
+    const nowIso = new Date().toISOString();
     const order = {
         id: generateOrderNumber(),
         status: 'pending_deposit',
@@ -133,12 +137,13 @@ export const createPhysicalOrder = async (payload) => {
         address: (payload.address || '').trim(),
         cashReceiptType: payload.cashReceiptType || 'none',
         cashReceiptValue: (payload.cashReceiptValue || '').trim(),
-        privacyAgreed: Boolean(payload.privacyAgreed),
-        privacyAgreedAt: new Date().toISOString(),
-        refundPolicyAgreed: Boolean(payload.refundPolicyAgreed),
+        privacyAgreed: true,
+        privacyAgreedAt: nowIso,
+        refundPolicyAgreed: true,
+        refundPolicyAgreedAt: nowIso,
         trackingNumber: '',
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
+        createdAt: nowIso,
+        updatedAt: nowIso,
     };
 
     // Firestore 저장 (프로덕션에서는 실패 시 에러 전파, 로컬 DEV에서는 세션 캐시 폴백)

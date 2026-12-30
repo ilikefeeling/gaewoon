@@ -26,7 +26,7 @@
         ]
       },
       {
-        "source": "/@(og-image.png|og-square.png|favicon.svg|favicon.ico|deok-symbol.png|apple-touch-icon.png|icon-192.png|icon-512.png|manifest.json|thethek-trailer.mp4|thethek-trailer-poster.jpg)",
+        "source": "/@(og-image.png|og-square.png|favicon.svg|favicon.ico|favicon-32x32.png|favicon-16x16.png|deok-symbol.png|apple-touch-icon.png|icon-192.png|icon-512.png|manifest.json|thethek-trailer.mp4|thethek-trailer-poster.jpg)",
         "headers": [
           { "key": "Cache-Control", "value": "public, max-age=86400" }
         ]
