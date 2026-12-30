@@ -536,6 +536,11 @@ function UserApp() {
                         setSajuForm={setSajuForm}
                         savedTalismans={savedTalismans}
                         onOpenStorage={() => setView('storage')}
+                        onSwitchToOther={() => {
+                            setTargetMode('other');
+                            setKeyword('');
+                            setSajuForm((prev) => ({ ...prev, name: '' }));
+                        }}
                         onBack={() => setView('hook')}
                         onSubmit={handleSajuSubmit}
                     />

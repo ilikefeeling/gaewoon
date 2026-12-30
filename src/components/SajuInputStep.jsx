@@ -1,5 +1,6 @@
-import React, { useMemo } from 'react';
-import { ArrowLeft, ShieldCheck, Sun, ChevronRight, Lock } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { ArrowLeft, ShieldCheck, Sun, ChevronRight } from 'lucide-react';
+import IljinLimitModal from './IljinLimitModal';
 import {
     SITUATION_CHIPS,
     RECIPIENT_PROFILES,
@@ -25,9 +26,11 @@ const SajuInputStep = ({
     setSajuForm,
     savedTalismans = [],
     onOpenStorage,
+    onSwitchToOther,
     onBack,
     onSubmit,
 }) => {
+    const [showLimitModal, setShowLimitModal] = useState(false);
     const chip = SITUATION_CHIPS.find((c) => c.id === situationId) || SITUATION_CHIPS[0];
     const activeRecipient = RECIPIENT_PROFILES.find((r) => r.id === recipientRole) || RECIPIENT_PROFILES[0];
 
@@ -69,6 +72,10 @@ const SajuInputStep = ({
     const handleSubmit = (e) => {
         e.preventDefault();
         if (!sajuForm.name.trim()) return;
+        if (existingDuplicate) {
+            setShowLimitModal(true);
+            return;
+        }
         onSubmit({ ...sajuForm, birthDay: safeDay });
     };
 
@@ -295,52 +302,41 @@ const SajuInputStep = ({
                         </p>
                     </div>
 
-                    {/* 2안 + 일진 주기: 같은 날 중복 발행 완전 차단, 내일 새 일진(00:00) 재방문 유도 고지 */}
-                    {existingDuplicate ? (
-                        <div className="space-y-2.5 pt-1">
-                            <div className="p-3.5 rounded-2xl bg-hanji-celadon-soft/80 border border-hanji-celadon/30 text-xs space-y-1.5" role="alert">
-                                <p className="font-bold text-hanji-celadon">
-                                    오늘 {todayIljin.nameKr}({todayIljin.hanja})에 이미 간직 중인 고유 부적입니다 ({existingDuplicate.serial})
-                                </p>
-                                <p className="text-hanji-ink/90 leading-relaxed">
-                                    같은 일진(하루) 내 동일 부적은 1장만 발행됩니다.<br />
-                                    <strong>내일 새 일진 {tomorrowIljin.nameKr}({tomorrowIljin.hanja} · 00:00)</strong>에 새로운 기운의 부적을 발행해 보세요.
-                                </p>
-                                <p className="text-[11px] text-hanji-muted">
-                                    오늘은 다른 주제({SITUATION_CHIPS.filter((c) => c.id !== situationId).map((c) => c.shortLabel).join('·')})나 소중한 분의 부적을 바로 만드실 수 있습니다.
-                                </p>
-                            </div>
-                            <button
-                                type="button"
-                                data-testid="duplicate-go-storage-btn"
-                                onClick={onOpenStorage}
-                                className="w-full py-4 px-6 rounded-2xl sunrise-cta text-white font-bold text-base flex items-center justify-center gap-2 shadow-hanji-lg transition-transform active:scale-[0.98]"
-                            >
-                                <Lock className="w-4 h-4" aria-hidden="true" />
-                                <span>이미 간직 중인 부적 보러가기</span>
-                                <ChevronRight className="w-4 h-4" aria-hidden="true" />
-                            </button>
-                        </div>
-                    ) : (
-                        <div className="space-y-2 pt-1">
-                            <button
-                                type="submit"
-                                data-testid="saju-submit-btn"
-                                disabled={!sajuForm.name.trim()}
-                                className="w-full py-4 px-6 rounded-2xl sunrise-cta text-white font-bold text-base disabled:opacity-45 flex items-center justify-center gap-2 shadow-hanji-lg transition-transform active:scale-[0.98]"
-                            >
-                                <Sun className="w-4 h-4 text-[#FFF3C4]" aria-hidden="true" />
-                                <span>무료 부적 발행하고 간직하기</span>
-                                <ChevronRight className="w-4 h-4" aria-hidden="true" />
-                            </button>
-                            <p className="flex items-center justify-center gap-1.5 text-[11px] text-hanji-muted text-center">
-                                <ShieldCheck className="w-3.5 h-3.5 text-hanji-celadon shrink-0" aria-hidden="true" />
-                                <span>무료 맞춤 발행 · 비로그인 시 카카오 1초 확인 후 바로 간직됩니다 (외부 비공개)</span>
-                            </p>
-                        </div>
-                    )}
+                    <div className="space-y-2 pt-1">
+                        <button
+                            type="submit"
+                            data-testid="saju-submit-btn"
+                            disabled={!sajuForm.name.trim()}
+                            className="w-full py-4 px-6 rounded-2xl sunrise-cta text-white font-bold text-base disabled:opacity-45 flex items-center justify-center gap-2 shadow-hanji-lg transition-transform active:scale-[0.98]"
+                        >
+                            <Sun className="w-4 h-4 text-[#FFF3C4]" aria-hidden="true" />
+                            <span>{existingDuplicate ? '오늘 각인된 부적 안내 보기' : '무료 부적 발행하고 간직하기'}</span>
+                            <ChevronRight className="w-4 h-4" aria-hidden="true" />
+                        </button>
+                        <p className="flex items-center justify-center gap-1.5 text-[11px] text-hanji-muted text-center">
+                            <ShieldCheck className="w-3.5 h-3.5 text-hanji-celadon shrink-0" aria-hidden="true" />
+                            <span>
+                                {existingDuplicate
+                                    ? `오늘 ${todayIljin.nameKr}에 이미 각인 완료 · 눌러서 내일 새 일진 카운트다운을 확인하세요`
+                                    : '무료 맞춤 발행 · 비로그인 시 카카오 1초 확인 후 바로 간직됩니다 (외부 비공개)'}
+                            </span>
+                        </p>
+                    </div>
                 </form>
             </main>
+
+            <IljinLimitModal
+                open={showLimitModal}
+                existingTalisman={existingDuplicate}
+                situationId={situationId}
+                isForOther={isForOther}
+                todayIljin={todayIljin}
+                tomorrowIljin={tomorrowIljin}
+                onOpenStorage={onOpenStorage}
+                onPickOtherTheme={(nextThemeId) => setSituationId(nextThemeId)}
+                onSwitchToOther={onSwitchToOther}
+                onClose={() => setShowLimitModal(false)}
+            />
         </div>
     );
 };
