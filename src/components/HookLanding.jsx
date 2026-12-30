@@ -102,7 +102,8 @@ const HookLanding = ({
                     </div>
                     <div className="flex items-baseline gap-1.5">
                         <span className="font-serif font-bold text-lg tracking-tight text-hanji-ink">더 덕</span>
-                        <span className="text-[11px] font-semibold tracking-wide text-hanji-muted">Thethek</span>
+                        <span className="font-serif text-xs font-bold text-hanji-celadon">The 德</span>
+                        <span className="text-[11px] font-medium tracking-wide text-hanji-muted hidden sm:inline">· Thethek</span>
                     </div>
                 </div>
 
