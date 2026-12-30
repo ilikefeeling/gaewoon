@@ -83,12 +83,41 @@
   }
 }
 
+/* 진짜 3D 원형 회전 턴테이블 (iOS Safari / 안드로이드 크롬 60fps GPU 가속) */
+.carousel-stage {
+  perspective: 1100px;
+  -webkit-perspective: 1100px;
+}
+
+.carousel-turntable {
+  position: relative;
+  width: 224px;
+  height: 266px;
+  transform-style: preserve-3d;
+  -webkit-transform-style: preserve-3d;
+  transition: transform 900ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+  --orbit-r: 235px;
+}
+
+@media (min-width: 640px) {
+  .carousel-turntable {
+    width: 296px;
+    height: 296px;
+    --orbit-r: 325px;
+  }
+}
+
 .carousel-orbit-card {
-  transition: transform 720ms cubic-bezier(0.22, 1, 0.36, 1), opacity 620ms ease;
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  transition: opacity 650ms ease;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *:not(.carousel-orbit-card), *::before, *::after {
+  *:not(.carousel-turntable):not(.carousel-orbit-card), *::before, *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;

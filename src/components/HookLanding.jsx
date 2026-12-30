@@ -50,13 +50,24 @@ const HookLanding = ({
         return base;
     }, []);
 
-    const [activeIdx, setActiveIdx] = useState(0);
+    const [rotationStep, setRotationStep] = useState(0);
     const [isPaused, setIsPaused] = useState(false);
     const [manualPaused, setManualPaused] = useState(false);
     const [isReelMuted, setIsReelMuted] = useState(true);
     const touchStartX = useRef(null);
     const reelSectionRef = useRef(null);
     const reelVideoRef = useRef(null);
+
+    const total = cards.length;
+    const activeIdx = ((rotationStep % total) + total) % total;
+    const goNext = () => setRotationStep((prev) => prev + 1);
+    const goPrev = () => setRotationStep((prev) => prev - 1);
+    const goToIndex = (targetIdx) => {
+        let diff = targetIdx - activeIdx;
+        if (diff > total / 2) diff -= total;
+        if (diff < -total / 2) diff += total;
+        if (diff !== 0) setRotationStep((prev) => prev + diff);
+    };
 
     const toggleReelMute = () => {
         setIsReelMuted((prev) => {
@@ -75,24 +86,20 @@ const HookLanding = ({
         reelSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     };
 
-    const total = cards.length;
-    const goNext = () => setActiveIdx((prev) => (prev + 1) % total);
-    const goPrev = () => setActiveIdx((prev) => (prev - 1 + total) % total);
-
-    // 3.8초 간격 고요한 자동 순환 (모바일 터치·포커스 고착 버그 방지: 데스크톱 마우스 호버와 수동 일시정지만 정지)
+    // 3.8초 간격 단조 증가 회전 (0->1->2->...->6->7: 끝에서 튀는 현상 없이 360도 연속 회전!)
     useEffect(() => {
         if (isPaused || manualPaused) return undefined;
 
         const timer = setInterval(() => {
-            setActiveIdx((prev) => (prev + 1) % total);
+            setRotationStep((prev) => prev + 1);
         }, 3800);
         return () => clearInterval(timer);
-    }, [isPaused, manualPaused, total]);
+    }, [isPaused, manualPaused]);
 
     const handleCardSelect = (card, relOffset) => {
         if (relOffset !== 0) {
             const idx = cards.findIndex((c) => c.id === card.id);
-            if (idx >= 0) setActiveIdx(idx);
+            if (idx >= 0) goToIndex(idx);
             return;
         }
         if (card.isForSomeone) {
@@ -235,11 +242,8 @@ const HookLanding = ({
                     {/* 중앙 햇살 후광 */}
                     <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[320px] sm:w-[420px] h-[320px] sun-halo rounded-full pointer-events-none" aria-hidden="true" />
 
-                    {/* 3D 스테이지 컨테이너 */}
-                    <div
-                        className="relative w-full max-w-3xl h-[300px] sm:h-[330px] flex items-center justify-center overflow-hidden"
-                        style={{ perspective: '1200px' }}
-                    >
+                    {/* 진짜 3D 원형 턴테이블 스테이지 (overflow-hidden은 바깥, preserve-3d는 안쪽 분리!) */}
+                    <div className="carousel-stage relative w-full max-w-3xl h-[300px] sm:h-[336px] flex items-center justify-center overflow-hidden">
                         {/* 좌측 화살표 */}
                         <button
                             type="button"
@@ -250,110 +254,92 @@ const HookLanding = ({
                             <ChevronLeft className="w-5 h-5" aria-hidden="true" />
                         </button>
 
-                        {/* 6개 카드 3D 원형 궤도 */}
-                        {cards.map((card, idx) => {
-                            const offset = getCircularOffset(idx);
-                            const isCenter = offset === 0;
-                            const isLeft = offset === -1;
-                            const isRight = offset === 1;
-                            const isVisible = isCenter || isLeft || isRight;
+                        {/* 6각형 3D 회전 턴테이블 (단일 rotateY로 60fps 연속 회전) */}
+                        <div
+                            className="carousel-turntable"
+                            style={{
+                                transform: `translateZ(calc(var(--orbit-r) * -1)) rotateY(${-rotationStep * (360 / total)}deg)`,
+                            }}
+                        >
+                            {cards.map((card, idx) => {
+                                const offset = getCircularOffset(idx);
+                                const isCenter = offset === 0;
+                                const isSide = Math.abs(offset) === 1;
+                                const isVisible = isCenter || isSide;
+                                const cardAngle = idx * (360 / total);
 
-                            let transform = 'translate3d(138%, 0, -180px) scale(0.72) rotateY(-24deg)';
-                            let zIndex = 10;
-                            let opacity = 0;
-
-                            if (isCenter) {
-                                transform = 'translate3d(0%, 0, 0px) scale(1) rotateY(0deg)';
-                                zIndex = 30;
-                                opacity = 1;
-                            } else if (isLeft) {
-                                transform = 'translate3d(-72%, 0, -80px) scale(0.84) rotateY(16deg)';
-                                zIndex = 20;
-                                opacity = 0.88;
-                            } else if (isRight) {
-                                transform = 'translate3d(72%, 0, -80px) scale(0.84) rotateY(-16deg)';
-                                zIndex = 20;
-                                opacity = 0.88;
-                            } else if (offset < -1) {
-                                transform = 'translate3d(-138%, 0, -180px) scale(0.72) rotateY(24deg)';
-                                zIndex = 10;
-                                opacity = 0;
-                            }
-
-                            return (
-                                <button
-                                    key={card.id}
-                                    type="button"
-                                    data-testid={`carousel-card-${card.id}`}
-                                    aria-hidden={!isVisible}
-                                    tabIndex={isVisible ? 0 : -1}
-                                    onClick={() => handleCardSelect(card, offset)}
-                                    style={{
-                                        transform,
-                                        zIndex,
-                                        opacity,
-                                        background: card.cardGradient,
-                                        borderColor: card.cardBorder,
-                                    }}
-                                    className={`carousel-orbit-card absolute w-[238px] sm:w-[308px] h-[272px] sm:h-[304px] rounded-[30px] p-5 sm:p-7 border-2 text-left flex flex-col justify-between ${
-                                        isVisible ? 'will-change-transform' : 'pointer-events-none'
-                                    } ${
-                                        isCenter
-                                            ? 'shadow-[0_24px_48px_-14px_rgba(46,34,36,0.28)] cursor-pointer'
-                                            : 'shadow-[0_12px_28px_-10px_rgba(46,34,36,0.16)] cursor-pointer'
-                                    }`}
-                                >
-                                    <div className="flex items-center justify-between w-full">
-                                        {card.isForSomeone ? (
-                                            <span className="w-12 h-12 rounded-2xl bg-white/20 text-white backdrop-blur-sm border border-white/30 flex items-center justify-center shadow-sm">
-                                                <Heart className="w-5 h-5" aria-hidden="true" />
-                                            </span>
-                                        ) : (
-                                            <span
-                                                className={`w-12 h-12 rounded-2xl ${card.accentBg} font-serif font-bold text-xl ${card.accentText} flex items-center justify-center shadow-sm`}
-                                            >
-                                                {card.hanja}
-                                            </span>
-                                        )}
-                                        <span
-                                            className={`px-3 py-1 rounded-full text-[11px] font-bold whitespace-nowrap shadow-sm ${
-                                                card.isDarkCard
-                                                    ? 'bg-white/20 border border-white/35 text-white'
-                                                    : `${card.accentBg} ${card.accentText}`
-                                            }`}
-                                        >
-                                            {card.badge}
-                                        </span>
-                                    </div>
-
-                                    <div className="space-y-1.5 py-2">
-                                        <h2
-                                            className="font-serif font-bold text-2xl sm:text-[26px] leading-tight"
-                                            style={{ color: card.cardInk }}
-                                        >
-                                            {card.label}
-                                        </h2>
-                                        <p
-                                            className="text-xs sm:text-sm font-semibold"
-                                            style={{ color: card.cardSub }}
-                                        >
-                                            {card.subTitle}
-                                        </p>
-                                    </div>
-
-                                    <div
+                                return (
+                                    <button
+                                        key={card.id}
+                                        type="button"
+                                        data-testid={`carousel-card-${card.id}`}
+                                        aria-hidden={!isVisible}
+                                        tabIndex={isVisible ? 0 : -1}
+                                        onClick={() => handleCardSelect(card, offset)}
                                         style={{
-                                            backgroundColor: card.cardCtaBg,
-                                            color: card.cardCtaText || '#FFFFFF',
+                                            transform: `rotateY(${cardAngle}deg) translateZ(var(--orbit-r))`,
+                                            opacity: isCenter ? 1 : isSide ? 0.85 : 0.08,
+                                            background: card.cardGradient,
+                                            borderColor: card.cardBorder,
                                         }}
-                                        className="w-full py-3.5 px-4 rounded-2xl font-bold text-xs sm:text-sm flex items-center justify-between shadow-md"
+                                        className={`carousel-orbit-card rounded-[28px] sm:rounded-[30px] p-5 sm:p-7 border-2 text-left flex flex-col justify-between ${
+                                            isCenter
+                                                ? 'shadow-[0_24px_48px_-14px_rgba(46,34,36,0.28)] cursor-pointer'
+                                                : 'shadow-[0_12px_28px_-10px_rgba(46,34,36,0.16)] cursor-pointer'
+                                        } ${!isVisible ? 'pointer-events-none' : ''}`}
                                     >
-                                        <span>{card.isForSomeone ? '마음 담아 조용히 간직하기' : '만들고 조용히 간직하기'}</span>
-                                        <ChevronRight className="w-4 h-4 shrink-0" aria-hidden="true" />
-                                    </div>
-                                </button>
-                            );
-                        })}
+                                        <div className="flex items-center justify-between w-full">
+                                            {card.isForSomeone ? (
+                                                <span className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-white/20 text-white backdrop-blur-sm border border-white/30 flex items-center justify-center shadow-sm">
+                                                    <Heart className="w-5 h-5" aria-hidden="true" />
+                                                </span>
+                                            ) : (
+                                                <span
+                                                    className={`w-11 h-11 sm:w-12 sm:h-12 rounded-2xl ${card.accentBg} font-serif font-bold text-xl ${card.accentText} flex items-center justify-center shadow-sm`}
+                                                >
+                                                    {card.hanja}
+                                                </span>
+                                            )}
+                                            <span
+                                                className={`px-3 py-1 rounded-full text-[11px] font-bold whitespace-nowrap shadow-sm ${
+                                                    card.isDarkCard
+                                                        ? 'bg-white/20 border border-white/35 text-white'
+                                                        : `${card.accentBg} ${card.accentText}`
+                                                }`}
+                                            >
+                                                {card.badge}
+                                            </span>
+                                        </div>
+
+                                        <div className="space-y-1.5 py-2">
+                                            <h2
+                                                className="font-serif font-bold text-xl sm:text-[26px] leading-tight"
+                                                style={{ color: card.cardInk }}
+                                            >
+                                                {card.label}
+                                            </h2>
+                                            <p
+                                                className="text-xs sm:text-sm font-semibold"
+                                                style={{ color: card.cardSub }}
+                                            >
+                                                {card.subTitle}
+                                            </p>
+                                        </div>
+
+                                        <div
+                                            style={{
+                                                backgroundColor: card.cardCtaBg,
+                                                color: card.cardCtaText || '#FFFFFF',
+                                            }}
+                                            className="w-full py-3 sm:py-3.5 px-4 rounded-2xl font-bold text-xs sm:text-sm flex items-center justify-between shadow-md"
+                                        >
+                                            <span>{card.isForSomeone ? '마음 담아 조용히 간직하기' : '만들고 조용히 간직하기'}</span>
+                                            <ChevronRight className="w-4 h-4 shrink-0" aria-hidden="true" />
+                                        </div>
+                                    </button>
+                                );
+                            })}
+                        </div>
 
                         {/* 우측 화살표 */}
                         <button
@@ -375,7 +361,7 @@ const HookLanding = ({
                                     key={card.id}
                                     type="button"
                                     aria-pressed={active}
-                                    onClick={() => setActiveIdx(idx)}
+                                    onClick={() => goToIndex(idx)}
                                     className={`px-3.5 py-2 rounded-full text-xs font-bold border transition-colors whitespace-nowrap ${
                                         active
                                             ? 'bg-hanji-celadon text-white border-hanji-celadon shadow-hanji-card'
