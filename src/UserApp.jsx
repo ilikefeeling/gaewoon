@@ -6,6 +6,8 @@ import {
     calculateSajuProfile,
     generateSerialNumber,
     pickSituationMission,
+    buildTalismanFingerprint,
+    computeDesignCode,
 } from './utils/luck_logic';
 
 // 비-랜딩 화면 및 모달 지연 로딩 (초기 첫 화면에서 Firebase/Capacitor 0 KB 로드)
@@ -119,6 +121,17 @@ function UserApp() {
 
     const handleSajuSubmit = (submittedForm) => {
         setSajuForm(submittedForm);
+        const fingerprint = buildTalismanFingerprint({
+            situationId: selectedSituation,
+            sajuForm: submittedForm,
+            targetMode,
+        });
+        const existing = savedTalismans.find((item) => item.fingerprint && item.fingerprint === fingerprint);
+        if (existing) {
+            showToast('이미 비밀 보관함에 간직 중인 고유 부적이 있습니다. 기존 부적을 확인해 주세요.');
+            setView('storage');
+            return;
+        }
         const profile = calculateSajuProfile(submittedForm);
         setActiveSajuProfile(profile);
         setView('charge');
@@ -129,7 +142,18 @@ function UserApp() {
         const mission = pickSituationMission(selectedSituation, keyword || activeSajuProfile?.name || '');
         const chip = SITUATION_CHIPS.find((c) => c.id === selectedSituation) || SITUATION_CHIPS[0];
         const prof = RECIPIENT_PROFILES.find((r) => r.id === recipientRole) || RECIPIENT_PROFILES[0];
-        const finalRecipient = targetMode === 'other' ? (activeSajuProfile?.name || prof.defaultName) : '';
+        const isForOther = targetMode === 'other';
+        const finalRecipient = isForOther ? (activeSajuProfile?.name || prof.defaultName) : '';
+        const fingerprint = buildTalismanFingerprint({
+            situationId: selectedSituation,
+            sajuForm,
+            targetMode,
+        });
+        const designCode = computeDesignCode({
+            situationId: selectedSituation,
+            sajuProfile: activeSajuProfile,
+            isForOther,
+        });
 
         setActiveTalisman({
             id: Date.now().toString(),
@@ -137,9 +161,11 @@ function UserApp() {
             headline: chip.headline,
             keyword: keyword.trim(),
             recipientName: finalRecipient,
-            recipientRole: targetMode === 'other' ? recipientRole : null,
+            recipientRole: isForOther ? recipientRole : null,
             isReceivedGift: false,
             sajuProfile: activeSajuProfile,
+            fingerprint,
+            designCode,
             serial,
             mission,
             peekDays: 1,
@@ -180,7 +206,13 @@ function UserApp() {
             isPermanent: true,
         };
 
-        setSavedTalismans((prev) => [ownedItem, ...prev.filter((i) => i.id !== ownedItem.id)]);
+        setSavedTalismans((prev) => {
+            // 2안: 동일 지문 중복 저장 최종 차단
+            if (ownedItem.fingerprint && prev.some((i) => i.fingerprint === ownedItem.fingerprint)) {
+                return prev;
+            }
+            return [ownedItem, ...prev.filter((i) => i.id !== ownedItem.id)];
+        });
         sessionStorage.removeItem(PENDING_OWNERSHIP_KEY);
 
         showToast(
@@ -361,6 +393,8 @@ function UserApp() {
                         setKeyword={setKeyword}
                         sajuForm={sajuForm}
                         setSajuForm={setSajuForm}
+                        savedTalismans={savedTalismans}
+                        onOpenStorage={() => setView('storage')}
                         onBack={() => setView('hook')}
                         onSubmit={handleSajuSubmit}
                     />

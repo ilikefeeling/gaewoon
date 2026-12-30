@@ -346,20 +346,83 @@ export const calculateSajuProfile = ({
     const hourPillar = hStemIdx !== null ? `${STEMS[hStemIdx].kr}${BRANCHES[hBranchIdx].kr}시` : '삼주(시간 미상)';
     const missing = ELEMENT_META[missingKey];
 
+    // 60갑자 일주 인덱스 (0..59)
+    const dayPillarIdx = (((diffDays + 10) % 60) + 60) % 60;
+
+    // 출생 계절 (월령 4계절)
+    let seasonKey = 'winter';
+    let seasonLabel = '동(冬)';
+    if (m >= 3 && m <= 5) {
+        seasonKey = 'spring';
+        seasonLabel = '춘(春)';
+    } else if (m >= 6 && m <= 8) {
+        seasonKey = 'summer';
+        seasonLabel = '하(夏)';
+    } else if (m >= 9 && m <= 11) {
+        seasonKey = 'autumn';
+        seasonLabel = '추(秋)';
+    }
+
     return {
         name: (name || '').trim(),
+        gender: gender === 'male' ? 'male' : 'female',
         genderLabel: gender === 'male' ? '남성' : '여성',
         calendarLabel: calendarType === 'lunar' ? '음력' : '양력',
         birthLabel: `${y}.${String(m).padStart(2, '0')}.${String(d).padStart(2, '0')}`,
         yearPillar,
         dayPillarKr,
         dayPillarHanja,
+        dayStemIdx: dStemIdx,
+        dayBranchIdx: dBranchIdx,
+        dayPillarIdx,
         hourPillar,
+        seasonKey,
+        seasonLabel,
+        missingKey,
         missingElement: missing.label,
         missingMeaning: missing.meaning,
         missingAdvice: missing.advice,
         counts,
     };
+};
+
+// 24,000종 고유 도안 모수: 5(주제) × 5(보완오행) × 60(일주) × 4(계절) × 2(성별) × 2(본인/선물)
+export const TOTAL_DESIGN_POOL = 24000;
+
+const ELEMENT_ORDER = ['wood', 'fire', 'earth', 'metal', 'water'];
+const SEASON_ORDER = ['spring', 'summer', 'autumn', 'winter'];
+
+export const computeDesignCode = ({ situationId = 'ward', sajuProfile = null, isForOther = false } = {}) => {
+    const themeIdx = Math.max(0, SITUATION_CHIPS.findIndex((c) => c.id === situationId));
+    const elemIdx = Math.max(0, ELEMENT_ORDER.indexOf(sajuProfile?.missingKey || 'wood'));
+    const pillarIdx = typeof sajuProfile?.dayPillarIdx === 'number' ? sajuProfile.dayPillarIdx % 60 : 0;
+    const seasonIdx = Math.max(0, SEASON_ORDER.indexOf(sajuProfile?.seasonKey || 'spring'));
+    const genderIdx = sajuProfile?.gender === 'male' ? 1 : 0;
+    const modeIdx = isForOther ? 1 : 0;
+
+    // 0 .. 23,999 -> 1 .. 24,000
+    const raw =
+        ((((themeIdx * 5 + elemIdx) * 60 + pillarIdx) * 4 + seasonIdx) * 2 + genderIdx) * 2 + modeIdx;
+    const number = (raw % TOTAL_DESIGN_POOL) + 1;
+    const padded = String(number).padStart(5, '0');
+    return {
+        number,
+        total: TOTAL_DESIGN_POOL,
+        label: `No.${padded}`,
+        fullLabel: `No.${padded} / 24,000`,
+    };
+};
+
+// 중복 발행 완전 차단용 고유 지문 (주제 + 본인/선물 + 성명 + 성별 + 생년월일 + 시진)
+export const buildTalismanFingerprint = ({ situationId = 'ward', sajuForm = null, targetMode = 'self' } = {}) => {
+    if (!sajuForm) return '';
+    const normName = (sajuForm.name || '').trim().replace(/\s+/g, '').toLowerCase();
+    const y = Number(sajuForm.birthYear) || 1993;
+    const m = Number(sajuForm.birthMonth) || 1;
+    const d = Number(sajuForm.birthDay) || 1;
+    const g = sajuForm.gender === 'male' ? 'male' : 'female';
+    const h = sajuForm.birthHourId || 'unknown';
+    return `${situationId}|${targetMode}|${normName}|${g}|${y}-${m}-${d}|${h}`;
 };
 
 export const getTodayIljin = (date = new Date()) => {

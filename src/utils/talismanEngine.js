@@ -1,7 +1,182 @@
 // 개운당 — 희망의 여명(黎明) 도안 엔진 (1080×1620 고해상도 2:3 엽서 비율)
 // 떠오르는 아침 해와 서운(瑞雲), 만개하는 황금 모란, 일월오봉 상승, 봄빛 매화 + 맑은 홍옥 낙관
 
-import { SITUATION_CHIPS, getTodayIljin } from './luck_logic';
+import { SITUATION_CHIPS, getTodayIljin, computeDesignCode } from './luck_logic';
+
+// 보완 오행(5)별 기운 포인트 컬러
+const ELEMENT_AURA_COLOR = {
+    wood: '#4A8B7C',
+    fire: '#D6525E',
+    earth: '#C4934E',
+    metal: '#7E8F9C',
+    water: '#3B73A8',
+};
+
+// 24,000종 파라메트릭 보조 레이어: 10천간 배경 기하학 결 + 12지지 4모서리 수호 문양 + 4계절 여백 장식
+const drawParametricSajuLayers = (ctx, W, H, sajuProfile, elemColor, accent, isForOther) => {
+    const stemIdx = typeof sajuProfile?.dayStemIdx === 'number' ? sajuProfile.dayStemIdx : 0;
+    const branchIdx = typeof sajuProfile?.dayBranchIdx === 'number' ? sajuProfile.dayBranchIdx : 0;
+    const seasonKey = sajuProfile?.seasonKey || 'spring';
+    const isMale = sajuProfile?.gender === 'male';
+
+    // 1. 성별(음양 2)별 외곽·내부 프레임 (여성: 부드러운 곡선 라운드 / 남성: 단정한 직각 이중 프레임)
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255, 253, 248, 0.78)';
+    ctx.lineWidth = isMale ? 5 : 4;
+    if (isMale) {
+        ctx.strokeRect(52, 52, W - 104, H - 104);
+        ctx.strokeStyle = `${elemColor}66`;
+        ctx.lineWidth = 2.5;
+        ctx.strokeRect(70, 70, W - 140, H - 140);
+    } else {
+        ctx.beginPath();
+        ctx.roundRect(52, 52, W - 104, H - 104, 42);
+        ctx.stroke();
+        ctx.strokeStyle = `${elemColor}55`;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.roundRect(72, 72, W - 144, H - 144, 30);
+        ctx.stroke();
+    }
+    ctx.restore();
+
+    // 2. 보완 오행(5) × 10천간 배경 빛결·동심 궤도
+    const cx = W / 2;
+    const cy = 770;
+    ctx.save();
+    ctx.translate(cx, cy);
+    const rayCount = 8 + stemIdx * 2; // 8, 10, 12, ..., 26갈래 고유 빛결
+    const baseAngle = (stemIdx * Math.PI) / 10;
+    ctx.strokeStyle = `${elemColor}28`;
+    ctx.lineWidth = isMale ? 2.5 : 2;
+    for (let i = 0; i < rayCount; i++) {
+        const ang = baseAngle + (Math.PI * 2 * i) / rayCount;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(ang) * 265, Math.sin(ang) * 265);
+        ctx.lineTo(Math.cos(ang) * (350 + (i % 2) * 38), Math.sin(ang) * (350 + (i % 2) * 38));
+        ctx.stroke();
+    }
+    // 오행 오라 링
+    ctx.strokeStyle = `${elemColor}55`;
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.arc(0, 0, 336 + (stemIdx % 3) * 14, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+
+    // 3. 12지지(12)별 4모서리 수호 문양
+    const corners = [
+        [108, 108, 1, 1],
+        [W - 108, 108, -1, 1],
+        [108, H - 108, 1, -1],
+        [W - 108, H - 108, -1, -1],
+    ];
+    const cornerVariant = branchIdx % 4;
+    const cornerScale = 0.85 + Math.floor(branchIdx / 4) * 0.14;
+    corners.forEach(([x, y, sx, sy]) => {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.scale(sx * cornerScale, sy * cornerScale);
+        ctx.strokeStyle = `${elemColor}88`;
+        ctx.fillStyle = `${elemColor}33`;
+        ctx.lineWidth = 3;
+        if (cornerVariant === 0) {
+            ctx.beginPath();
+            ctx.moveTo(0, 36);
+            ctx.lineTo(0, 0);
+            ctx.lineTo(36, 0);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(16, 16, 6, 0, Math.PI * 2);
+            ctx.fill();
+        } else if (cornerVariant === 1) {
+            ctx.beginPath();
+            ctx.moveTo(16, 0);
+            ctx.lineTo(32, 16);
+            ctx.lineTo(16, 32);
+            ctx.lineTo(0, 16);
+            ctx.closePath();
+            ctx.stroke();
+            ctx.fill();
+        } else if (cornerVariant === 2) {
+            ctx.beginPath();
+            ctx.arc(0, 0, 30, 0, Math.PI / 2);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(0, 0, 16, 0, Math.PI / 2);
+            ctx.stroke();
+        } else {
+            ctx.strokeRect(0, 0, 26, 26);
+            ctx.beginPath();
+            ctx.moveTo(26, 13);
+            ctx.lineTo(44, 13);
+            ctx.moveTo(13, 26);
+            ctx.lineTo(13, 44);
+            ctx.stroke();
+        }
+        ctx.restore();
+    });
+
+    // 4. 출생 계절(4)별 여백 미세 장식 (춘·하·추·동)
+    const spots = [
+        [176, 480], [W - 176, 510], [164, 1020], [W - 164, 995],
+    ];
+    spots.forEach(([px, py], i) => {
+        ctx.save();
+        ctx.translate(px, py);
+        ctx.rotate((i * 0.7) + stemIdx * 0.2);
+        ctx.fillStyle = 'rgba(255, 253, 248, 0.58)';
+        ctx.strokeStyle = `${accent}66`;
+        ctx.lineWidth = 2;
+        if (seasonKey === 'spring') {
+            // 봄 꽃잎
+            ctx.beginPath();
+            ctx.ellipse(0, 0, 14, 7, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+        } else if (seasonKey === 'summer') {
+            // 여름 햇살 점
+            ctx.beginPath();
+            ctx.arc(0, 0, 8, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.beginPath();
+            ctx.arc(0, 0, 16, 0, Math.PI * 2);
+            ctx.stroke();
+        } else if (seasonKey === 'autumn') {
+            // 가을 나뭇잎 호
+            ctx.beginPath();
+            ctx.moveTo(-14, 0);
+            ctx.quadraticCurveTo(0, -14, 14, 0);
+            ctx.quadraticCurveTo(0, 14, -14, 0);
+            ctx.fill();
+            ctx.stroke();
+        } else {
+            // 겨울 6각 눈결
+            for (let k = 0; k < 3; k++) {
+                const a = (Math.PI * k) / 3;
+                ctx.beginPath();
+                ctx.moveTo(Math.cos(a) * -13, Math.sin(a) * -13);
+                ctx.lineTo(Math.cos(a) * 13, Math.sin(a) * 13);
+                ctx.stroke();
+            }
+        }
+        ctx.restore();
+    });
+
+    // 5. 선물(대리 축원 2) 전용 상단 축원 인장 리본
+    if (isForOther) {
+        ctx.save();
+        ctx.fillStyle = `${elemColor}E6`;
+        ctx.beginPath();
+        ctx.roundRect(W - 246, 98, 142, 42, 21);
+        ctx.fill();
+        ctx.fillStyle = '#FFFDF8';
+        ctx.font = '700 20px "Gowun Batang", serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('축원 · 贈', W - 175, 126);
+        ctx.restore();
+    }
+};
 
 const hashString = (str) => {
     let h = 2166136261;
@@ -269,12 +444,16 @@ export const renderTalismanToCanvas = (canvas, options = {}) => {
         recipientName = '',
         sajuProfile = null,
         serial = 'SEAL-261230-001',
+        isForOther = false,
+        designCode = null,
     } = options;
 
     const chip = SITUATION_CHIPS.find((c) => c.id === situationId) || SITUATION_CHIPS[0];
     const iljin = getTodayIljin();
     const seedNum = hashString(`${situationId}:${keyword}:${sajuProfile?.birthLabel || ''}:${iljin.seed}:${serial}`);
     const p = chip.palette;
+    const elemColor = ELEMENT_AURA_COLOR[sajuProfile?.missingKey] || p.accent;
+    const resolvedDesign = designCode || computeDesignCode({ situationId, sajuProfile, isForOther });
 
     const W = 1080;
     const H = 1620;
@@ -290,14 +469,8 @@ export const renderTalismanToCanvas = (canvas, options = {}) => {
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, W, H);
 
-    // 이중 화이트-골드 프레임
-    ctx.strokeStyle = 'rgba(255, 253, 248, 0.72)';
-    ctx.lineWidth = 4;
-    ctx.strokeRect(52, 52, W - 104, H - 104);
-
-    ctx.strokeStyle = `${p.accent}44`;
-    ctx.lineWidth = 2;
-    ctx.strokeRect(72, 72, W - 144, H - 144);
+    // Layer 1: 24,000종 사주 변수(보완오행·일주60갑자·계절·성별·본인/선물) 고유 도안 레이어
+    drawParametricSajuLayers(ctx, W, H, sajuProfile, elemColor, p.accent, isForOther);
 
     // 상단 메타: 실제 사주 일주·보완 오행 (없으면 오늘 일진)
     ctx.fillStyle = p.ink;
@@ -362,9 +535,9 @@ export const renderTalismanToCanvas = (canvas, options = {}) => {
     ctx.textAlign = 'left';
     ctx.fillText('남에게 보이지 않을 때 빛이 머뭅니다', 120, 1418);
 
-    ctx.fillStyle = 'rgba(255, 253, 248, 0.82)';
+    ctx.fillStyle = 'rgba(255, 253, 248, 0.86)';
     ctx.font = '600 22px "Pretendard Variable", sans-serif';
-    ctx.fillText(`THE 덕 · Thethek · ${serial}`, 120, 1466);
+    ctx.fillText(`THE 덕 · ${resolvedDesign.label}/24,000 · ${serial}`, 120, 1466);
 
     drawCinnabarSeal(ctx, sajuProfile?.name || recipientName || keyword || chip.shortLabel, W - 244, 1356, 124, p.seal);
 

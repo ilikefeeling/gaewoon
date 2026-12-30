@@ -208,9 +208,11 @@ export const TalismanReveal = ({
             recipientName: talisman.recipientName || '',
             sajuProfile: talisman.sajuProfile || null,
             serial: talisman.serial,
+            isForOther,
+            designCode: talisman.designCode || null,
         });
         if (url) setDataUrl(url);
-    }, [talisman]);
+    }, [talisman, isForOther]);
 
     const handleSendSealedGift = async () => {
         const params = new URLSearchParams({
@@ -360,13 +362,18 @@ export const TalismanReveal = ({
 
                         <div className="space-y-2.5 pt-1">
                             {talisman.sajuProfile && (
-                                <div className="p-3.5 rounded-2xl bg-hanji-celadon-soft/75 border border-hanji-celadon/20">
-                                    <div className="flex items-center justify-between text-[11px] font-bold text-hanji-celadon mb-1">
+                                <div className="p-3.5 rounded-2xl bg-hanji-celadon-soft/75 border border-hanji-celadon/20 space-y-1">
+                                    <div className="flex items-center justify-between text-[11px] font-bold text-hanji-celadon">
                                         <span>
                                             {talisman.sajuProfile.name} 님 ({talisman.sajuProfile.genderLabel} · {talisman.sajuProfile.dayPillarKr})
                                         </span>
                                         <span>{talisman.sajuProfile.missingElement} 보완</span>
                                     </div>
+                                    {talisman.designCode && (
+                                        <div className="text-[11px] font-semibold text-hanji-muted tabular-nums">
+                                            24,000가지 사주 조합 중 <strong className="text-hanji-ink">{talisman.designCode.label}</strong> 고유 도안 · 1인 1장 한정
+                                        </div>
+                                    )}
                                     <p className="text-xs font-medium text-hanji-ink leading-relaxed">
                                         {talisman.sajuProfile.missingAdvice}
                                     </p>
