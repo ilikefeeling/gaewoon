@@ -100,7 +100,10 @@ const HookLanding = ({
                     >
                         印
                     </div>
-                    <span className="font-serif font-bold text-lg tracking-tight text-hanji-ink">개운당</span>
+                    <div className="flex items-baseline gap-1.5">
+                        <span className="font-serif font-bold text-lg tracking-tight text-hanji-ink">더 덕</span>
+                        <span className="text-[11px] font-semibold tracking-wide text-hanji-muted">Thethek</span>
+                    </div>
                 </div>
 
                 <button

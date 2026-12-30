@@ -364,7 +364,7 @@ export const renderTalismanToCanvas = (canvas, options = {}) => {
 
     ctx.fillStyle = 'rgba(255, 253, 248, 0.82)';
     ctx.font = '600 22px "Pretendard Variable", sans-serif';
-    ctx.fillText(`개운당 비밀 봉인 · ${serial}`, 120, 1466);
+    ctx.fillText(`더 덕 · Thethek · ${serial}`, 120, 1466);
 
     drawCinnabarSeal(ctx, sajuProfile?.name || recipientName || keyword || chip.shortLabel, W - 244, 1356, 124, p.seal);
 

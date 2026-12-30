@@ -15,7 +15,7 @@ export const scheduleLuckyTimeNotification = async () => {
         await LocalNotifications.schedule({
             notifications: [
                 {
-                    title: '개운당 · 오늘의 고요한 확인',
+                    title: '더 덕 (Thethek) · 오늘의 고요한 확인',
                     body: '잠시 숨을 고르고, 나만의 비밀 보관함을 조용히 확인해 보세요.',
                     id: 777,
                     schedule: {

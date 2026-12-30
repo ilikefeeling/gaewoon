@@ -60,7 +60,7 @@ const AdminLayout = () => {
                             <Lock className="w-5 h-5" aria-hidden="true" />
                         </div>
                         <div>
-                            <h1 className="text-lg font-bold text-white">개운당 관리자 인증</h1>
+                            <h1 className="text-lg font-bold text-white">더 덕 (Thethek) 관리자 인증</h1>
                             <p className="text-xs text-gray-400">고객 주소·사주 보호를 위해 잠겨 있습니다</p>
                         </div>
                     </div>
@@ -116,7 +116,7 @@ const AdminLayout = () => {
                         印
                     </div>
                     <div>
-                        <h1 className="text-base font-bold text-white leading-none">개운당 ADMIN</h1>
+                        <h1 className="text-base font-bold text-white leading-none">더 덕 ADMIN</h1>
                         <p className="text-[11px] text-gray-400 mt-1">실물 등기 · 운영 센터</p>
                     </div>
                 </div>

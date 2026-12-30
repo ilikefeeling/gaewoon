@@ -2,7 +2,7 @@ import React, { useEffect } from 'react';
 import { X, ShieldCheck, FileText, Building2 } from 'lucide-react';
 
 const BIZ_INFO = {
-    name: import.meta.env.VITE_BIZ_NAME || '개운당',
+    name: import.meta.env.VITE_BIZ_NAME || '더 덕 (Thethek)',
     ceo: import.meta.env.VITE_BIZ_CEO || '확인 예정 (출시 전 등록)',
     regNo: import.meta.env.VITE_BIZ_REG_NO || '사업자등록번호 준비 중',
     mailOrderNo: import.meta.env.VITE_BIZ_MAIL_ORDER_NO || '통신판매업 신고번호 준비 중',
@@ -50,7 +50,7 @@ export const LegalModal = ({ open, initialTab = 'terms', onClose }) => {
             >
                 {/* Header */}
                 <div className="px-5 pt-5 pb-3 border-b border-hanji-border flex items-center justify-between">
-                    <span className="font-serif font-bold text-base text-hanji-ink">개운당 법적 고지 · 안내</span>
+                    <span className="font-serif font-bold text-base text-hanji-ink">더 덕 (Thethek) 법적 고지 · 안내</span>
                     <button
                         type="button"
                         onClick={onClose}
@@ -89,9 +89,9 @@ export const LegalModal = ({ open, initialTab = 'terms', onClose }) => {
                 <div className="p-5 overflow-y-auto custom-scroll text-xs leading-relaxed text-hanji-ink/90 space-y-4">
                     {activeTab === 'terms' && (
                         <div className="space-y-3">
-                            <h3 className="font-serif font-bold text-sm text-hanji-ink">개운당 서비스 이용약관</h3>
+                            <h3 className="font-serif font-bold text-sm text-hanji-ink">더 덕 (Thethek) 서비스 이용약관</h3>
                             <p>
-                                <strong>제1조 (목적)</strong> 본 약관은 개운당(이하 “서비스”)이 제공하는 디지털 맞춤 부적 제작·비공개 보관함 및 선택적 실물 등기 제작 서비스의 이용 조건과 절차를 규정합니다.
+                                <strong>제1조 (목적)</strong> 본 약관은 더 덕(Thethek, 이하 “서비스”)이 제공하는 디지털 맞춤 부적 제작·비공개 보관함 및 선택적 실물 등기 제작 서비스의 이용 조건과 절차를 규정합니다.
                             </p>
                             <p>
                                 <strong>제2조 (서비스 성격)</strong> 본 서비스의 만세력 판독 및 부적 콘텐츠는 전통 문화 기반의 심적 안정과 자기 위안을 돕기 위한 라이프스타일 서비스이며, 의학적·법률적·재무적 효력을 보장하지 않습니다.
@@ -112,7 +112,7 @@ export const LegalModal = ({ open, initialTab = 'terms', onClose }) => {
                         <div className="space-y-3">
                             <h3 className="font-serif font-bold text-sm text-hanji-ink">개인정보처리방침</h3>
                             <p>
-                                개운당은 「개인정보 보호법」을 준수하며 이용자의 개인정보를 최소한으로 수집·보관합니다.
+                                더 덕(Thethek)은 「개인정보 보호법」을 준수하며 이용자의 개인정보를 최소한으로 수집·보관합니다.
                             </p>
                             <div className="p-3 rounded-xl bg-hanji-warm/70 border border-hanji-border space-y-1.5">
                                 <p><strong>1. 수집 항목 및 이용 목적</strong></p>
