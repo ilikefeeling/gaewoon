@@ -258,22 +258,26 @@ const HookLanding = ({
                             const isRight = offset === 1;
                             const isVisible = isCenter || isLeft || isRight;
 
-                            let transform = 'translateX(0px) scale(0.72) rotateY(0deg)';
+                            let transform = 'translate3d(138%, 0, -180px) scale(0.72) rotateY(-24deg)';
                             let zIndex = 10;
                             let opacity = 0;
 
                             if (isCenter) {
-                                transform = 'translateX(0%) scale(1) rotateY(0deg)';
+                                transform = 'translate3d(0%, 0, 0px) scale(1) rotateY(0deg)';
                                 zIndex = 30;
                                 opacity = 1;
                             } else if (isLeft) {
-                                transform = 'translateX(-66%) scale(0.84) rotateY(14deg)';
+                                transform = 'translate3d(-72%, 0, -80px) scale(0.84) rotateY(16deg)';
                                 zIndex = 20;
-                                opacity = 0.84;
+                                opacity = 0.88;
                             } else if (isRight) {
-                                transform = 'translateX(66%) scale(0.84) rotateY(-14deg)';
+                                transform = 'translate3d(72%, 0, -80px) scale(0.84) rotateY(-16deg)';
                                 zIndex = 20;
-                                opacity = 0.84;
+                                opacity = 0.88;
+                            } else if (offset < -1) {
+                                transform = 'translate3d(-138%, 0, -180px) scale(0.72) rotateY(24deg)';
+                                zIndex = 10;
+                                opacity = 0;
                             }
 
                             return (
@@ -291,7 +295,7 @@ const HookLanding = ({
                                         background: card.cardGradient,
                                         borderColor: card.cardBorder,
                                     }}
-                                    className={`absolute w-[258px] sm:w-[310px] h-[276px] sm:h-[304px] rounded-[30px] p-6 sm:p-7 border-2 text-left transition-[transform,opacity] duration-500 ease-out flex flex-col justify-between ${
+                                    className={`carousel-orbit-card absolute w-[238px] sm:w-[308px] h-[272px] sm:h-[304px] rounded-[30px] p-5 sm:p-7 border-2 text-left flex flex-col justify-between ${
                                         isVisible ? 'will-change-transform' : 'pointer-events-none'
                                     } ${
                                         isCenter
