@@ -386,43 +386,123 @@ export const calculateSajuProfile = ({
     };
 };
 
-// 24,000종 고유 도안 모수: 5(주제) × 5(보완오행) × 60(일주) × 4(계절) × 2(성별) × 2(본인/선물)
-export const TOTAL_DESIGN_POOL = 24000;
+// 24절기(약 15일 주기) 산출 — 같은 절기 내 중복 차단, 새 절기가 열리면 새 기운의 고유 부적 발행
+const SOLAR_TERMS = [
+    { m: 1, d: 5, kr: '소한', hanja: '小寒' },
+    { m: 1, d: 20, kr: '대한', hanja: '大寒' },
+    { m: 2, d: 4, kr: '입춘', hanja: '立春' },
+    { m: 2, d: 19, kr: '우수', hanja: '雨水' },
+    { m: 3, d: 5, kr: '경칩', hanja: '驚蟄' },
+    { m: 3, d: 20, kr: '춘분', hanja: '春分' },
+    { m: 4, d: 4, kr: '청명', hanja: '清明' },
+    { m: 4, d: 20, kr: '곡우', hanja: '穀雨' },
+    { m: 5, d: 5, kr: '입하', hanja: '立夏' },
+    { m: 5, d: 21, kr: '소만', hanja: '小滿' },
+    { m: 6, d: 5, kr: '망종', hanja: '芒種' },
+    { m: 6, d: 21, kr: '하지', hanja: '夏至' },
+    { m: 7, d: 7, kr: '소서', hanja: '小暑' },
+    { m: 7, d: 22, kr: '대서', hanja: '大暑' },
+    { m: 8, d: 7, kr: '입추', hanja: '立秋' },
+    { m: 8, d: 23, kr: '처서', hanja: '處暑' },
+    { m: 9, d: 7, kr: '백로', hanja: '白露' },
+    { m: 9, d: 22, kr: '추분', hanja: '秋分' },
+    { m: 10, d: 8, kr: '한로', hanja: '寒露' },
+    { m: 10, d: 23, kr: '상강', hanja: '霜降' },
+    { m: 11, d: 7, kr: '입동', hanja: '立冬' },
+    { m: 11, d: 22, kr: '소설', hanja: '小雪' },
+    { m: 12, d: 7, kr: '대설', hanja: '大雪' },
+    { m: 12, d: 21, kr: '동지', hanja: '冬至' },
+];
+
+export const getCurrentSolarTerm = (date = new Date()) => {
+    const y = date.getFullYear();
+    const md = (date.getMonth() + 1) * 100 + date.getDate();
+    let idx = 23; // 1월 1~4일은 전년도 동지(23)
+    let termYear = y;
+    if (md < SOLAR_TERMS[0].m * 100 + SOLAR_TERMS[0].d) {
+        idx = 23;
+        termYear = y - 1;
+    } else {
+        for (let i = SOLAR_TERMS.length - 1; i >= 0; i--) {
+            if (md >= SOLAR_TERMS[i].m * 100 + SOLAR_TERMS[i].d) {
+                idx = i;
+                break;
+            }
+        }
+    }
+    const cur = SOLAR_TERMS[idx];
+    const nextIdx = (idx + 1) % 24;
+    const next = SOLAR_TERMS[nextIdx];
+    const nextYear = nextIdx === 0 && idx === 23 && termYear === y ? y + 1 : y;
+    const nextDate = new Date(nextYear, next.m - 1, next.d);
+    const curMidnight = new Date(y, date.getMonth(), date.getDate());
+    const daysUntilNext = Math.max(1, Math.round((nextDate - curMidnight) / 86400000));
+
+    return {
+        idx,
+        key: `${termYear}-T${String(idx + 1).padStart(2, '0')}`,
+        kr: cur.kr,
+        hanja: cur.hanja,
+        nextKr: next.kr,
+        nextDateLabel: `${String(next.m).padStart(2, '0')}.${String(next.d).padStart(2, '0')}`,
+        daysUntilNext,
+    };
+};
+
+// 576,000종 고유 도안 모수: 5(주제) × 5(보완오행) × 60(일주) × 4(출생 계절) × 2(성별) × 2(본인/선물) × 24(절기)
+export const TOTAL_DESIGN_POOL = 576000;
 
 const ELEMENT_ORDER = ['wood', 'fire', 'earth', 'metal', 'water'];
 const SEASON_ORDER = ['spring', 'summer', 'autumn', 'winter'];
 
-export const computeDesignCode = ({ situationId = 'ward', sajuProfile = null, isForOther = false } = {}) => {
+export const computeDesignCode = ({ situationId = 'ward', sajuProfile = null, isForOther = false, solarTerm = null } = {}) => {
+    const term = solarTerm || getCurrentSolarTerm();
     const themeIdx = Math.max(0, SITUATION_CHIPS.findIndex((c) => c.id === situationId));
     const elemIdx = Math.max(0, ELEMENT_ORDER.indexOf(sajuProfile?.missingKey || 'wood'));
     const pillarIdx = typeof sajuProfile?.dayPillarIdx === 'number' ? sajuProfile.dayPillarIdx % 60 : 0;
     const seasonIdx = Math.max(0, SEASON_ORDER.indexOf(sajuProfile?.seasonKey || 'spring'));
     const genderIdx = sajuProfile?.gender === 'male' ? 1 : 0;
     const modeIdx = isForOther ? 1 : 0;
+    const termIdx = typeof term?.idx === 'number' ? term.idx % 24 : 0;
 
-    // 0 .. 23,999 -> 1 .. 24,000
+    // 0 .. 575,999 -> 1 .. 576,000
     const raw =
-        ((((themeIdx * 5 + elemIdx) * 60 + pillarIdx) * 4 + seasonIdx) * 2 + genderIdx) * 2 + modeIdx;
+        (((((themeIdx * 5 + elemIdx) * 60 + pillarIdx) * 4 + seasonIdx) * 2 + genderIdx) * 2 + modeIdx) * 24 + termIdx;
     const number = (raw % TOTAL_DESIGN_POOL) + 1;
-    const padded = String(number).padStart(5, '0');
+    const padded = String(number).padStart(6, '0');
     return {
         number,
         total: TOTAL_DESIGN_POOL,
         label: `No.${padded}`,
-        fullLabel: `No.${padded} / 24,000`,
+        fullLabel: `No.${padded} / 576,000`,
+        solarTerm: term,
     };
 };
 
-// 중복 발행 완전 차단용 고유 지문 (주제 + 본인/선물 + 성명 + 성별 + 생년월일 + 시진)
-export const buildTalismanFingerprint = ({ situationId = 'ward', sajuForm = null, targetMode = 'self' } = {}) => {
+// 절기(24절기) 단위 중복 발행 완전 차단용 고유 지문
+export const buildTalismanFingerprint = ({ situationId = 'ward', sajuForm = null, targetMode = 'self', solarTerm = null } = {}) => {
     if (!sajuForm) return '';
+    const term = solarTerm || getCurrentSolarTerm();
     const normName = (sajuForm.name || '').trim().replace(/\s+/g, '').toLowerCase();
     const y = Number(sajuForm.birthYear) || 1993;
     const m = Number(sajuForm.birthMonth) || 1;
     const d = Number(sajuForm.birthDay) || 1;
     const g = sajuForm.gender === 'male' ? 'male' : 'female';
     const h = sajuForm.birthHourId || 'unknown';
-    return `${situationId}|${targetMode}|${normName}|${g}|${y}-${m}-${d}|${h}`;
+    return `${situationId}|${targetMode}|${normName}|${g}|${y}-${m}-${d}|${h}|${term.key}`;
+};
+
+// 동일 지문에 대해 일관된 확정 고유 시리얼 번호 생성 (비로그인 반복 클릭 시 번호 튐 방지)
+export const generateDeterministicSerial = (fingerprint = '', date = new Date()) => {
+    const term = getCurrentSolarTerm(date);
+    const yy = String(date.getFullYear()).slice(-2);
+    let h = 2166136261;
+    for (let i = 0; i < fingerprint.length; i++) {
+        h ^= fingerprint.charCodeAt(i);
+        h = Math.imul(h, 16777619);
+    }
+    const code = String((Math.abs(h) % 9000) + 1000);
+    return `THE-${yy}T${String(term.idx + 1).padStart(2, '0')}-${code}`;
 };
 
 export const getTodayIljin = (date = new Date()) => {

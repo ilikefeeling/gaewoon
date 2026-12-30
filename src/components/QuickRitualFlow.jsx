@@ -371,11 +371,17 @@ export const TalismanReveal = ({
                                     </div>
                                     {talisman.designCode && (
                                         <div className="text-[11px] font-semibold text-hanji-muted tabular-nums">
-                                            24,000가지 사주 조합 중 <strong className="text-hanji-ink">{talisman.designCode.label}</strong> 고유 도안 · 1인 1장 한정
+                                            576,000가지 사주·절기 조합 중 <strong className="text-hanji-ink">{talisman.designCode.label}</strong> ·{' '}
+                                            {talisman.solarTerm ? `${talisman.solarTerm.kr}(${talisman.solarTerm.hanja}) 절기 한정 1장` : '절기 한정 1장'}
                                         </div>
                                     )}
                                     <p className="text-xs font-medium text-hanji-ink leading-relaxed">
                                         {talisman.sajuProfile.missingAdvice}
+                                        {talisman.solarTerm && (
+                                            <span className="block text-[11px] text-hanji-muted mt-1">
+                                                다음 절기 {talisman.solarTerm.nextKr}({talisman.solarTerm.nextDateLabel})에 새로운 기운의 부적이 열립니다.
+                                            </span>
+                                        )}
                                     </p>
                                 </div>
                             )}

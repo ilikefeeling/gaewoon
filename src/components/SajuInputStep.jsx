@@ -7,6 +7,7 @@ import {
     calculateSajuProfile,
     buildTalismanFingerprint,
     computeDesignCode,
+    getCurrentSolarTerm,
 } from '../utils/luck_logic';
 
 const getDaysInMonth = (year, month) => new Date(Number(year) || 1993, Number(month) || 1, 0).getDate();
@@ -35,13 +36,14 @@ const SajuInputStep = ({
     const days = useMemo(() => Array.from({ length: maxDay }, (_, i) => i + 1), [maxDay]);
 
     const safeDay = Math.min(Number(sajuForm.birthDay) || 1, maxDay);
+    const solarTerm = useMemo(() => getCurrentSolarTerm(), []);
     const liveSaju = useMemo(
         () => calculateSajuProfile({ ...sajuForm, birthDay: safeDay }),
         [sajuForm, safeDay]
     );
     const liveDesignCode = useMemo(
-        () => computeDesignCode({ situationId, sajuProfile: liveSaju, isForOther }),
-        [situationId, liveSaju, isForOther]
+        () => computeDesignCode({ situationId, sajuProfile: liveSaju, isForOther, solarTerm }),
+        [situationId, liveSaju, isForOther, solarTerm]
     );
     const existingDuplicate = useMemo(() => {
         if (!sajuForm.name.trim()) return null;
@@ -49,9 +51,10 @@ const SajuInputStep = ({
             situationId,
             sajuForm: { ...sajuForm, birthDay: safeDay },
             targetMode: isForOther ? 'other' : 'self',
+            solarTerm,
         });
         return savedTalismans.find((item) => item.fingerprint && item.fingerprint === fp) || null;
-    }, [situationId, sajuForm, safeDay, isForOther, savedTalismans]);
+    }, [situationId, sajuForm, safeDay, isForOther, savedTalismans, solarTerm]);
 
     const handleSelectRecipient = (roleId) => {
         setRecipientRole(roleId);
@@ -275,29 +278,29 @@ const SajuInputStep = ({
                         />
                     </div>
 
-                    {/* 실시간 만세력 + 24,000종 고유 도안 코드 프리뷰 */}
+                    {/* 실시간 만세력 + 24절기 576,000종 고유 도안 코드 프리뷰 */}
                     <div className="rounded-2xl bg-hanji-warm/70 border border-hanji-border p-3.5 space-y-1">
                         <div className="flex items-center justify-between text-xs font-bold">
-                            <span className="text-hanji-celadon">만세력 실시간 판독</span>
+                            <span className="text-hanji-celadon">만세력 · {solarTerm.kr}({solarTerm.hanja}) 절기 판독</span>
                             <span className="text-hanji-ink tabular-nums">
                                 {liveSaju.dayPillarKr}({liveSaju.dayPillarHanja}) · {liveSaju.seasonLabel}
                             </span>
                         </div>
                         <p className="text-xs text-hanji-muted leading-relaxed">
                             보완 오행 <strong className="text-hanji-ink">{liveSaju.missingElement}</strong> ({liveSaju.missingMeaning}) ·{' '}
-                            <strong className="text-hanji-celadon tabular-nums">24,000종 중 {liveDesignCode.label}</strong> 고유 도안
+                            <strong className="text-hanji-celadon tabular-nums">576,000종 중 {liveDesignCode.label}</strong> 고유 도안
                         </p>
                     </div>
 
-                    {/* 2안: 동일 부적 중복 발행 완전 차단 */}
+                    {/* 2안 + 24절기 주기: 같은 절기 내 중복 발행 완전 차단, 다음 절기에 새 부적 개방 */}
                     {existingDuplicate ? (
                         <div className="space-y-2.5 pt-1">
                             <div className="p-3.5 rounded-2xl bg-hanji-celadon-soft/80 border border-hanji-celadon/30 text-xs space-y-1" role="alert">
                                 <p className="font-bold text-hanji-celadon">
-                                    이미 비밀 보관함에 간직 중인 고유 부적입니다 ({existingDuplicate.serial})
+                                    이번 {solarTerm.kr}({solarTerm.hanja}) 절기에 이미 간직 중인 고유 부적입니다 ({existingDuplicate.serial})
                                 </p>
                                 <p className="text-hanji-ink/85 leading-relaxed">
-                                    THE 덕은 1인 1주제 고유 1장만 발행합니다. 기존 부적을 보관함에서 비운 뒤에만 재발행할 수 있습니다.
+                                    같은 절기 내 동일 부적은 1장만 발행됩니다. 다음 절기 <strong>{solarTerm.nextKr}({solarTerm.nextDateLabel})</strong>에 새 기운의 부적이 열립니다.
                                 </p>
                             </div>
                             <button

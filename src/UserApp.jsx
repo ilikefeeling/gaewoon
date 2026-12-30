@@ -5,9 +5,11 @@ import {
     RECIPIENT_PROFILES,
     calculateSajuProfile,
     generateSerialNumber,
+    generateDeterministicSerial,
     pickSituationMission,
     buildTalismanFingerprint,
     computeDesignCode,
+    getCurrentSolarTerm,
 } from './utils/luck_logic';
 
 // 비-랜딩 화면 및 모달 지연 로딩 (초기 첫 화면에서 Firebase/Capacitor 0 KB 로드)
@@ -121,14 +123,16 @@ function UserApp() {
 
     const handleSajuSubmit = (submittedForm) => {
         setSajuForm(submittedForm);
+        const solarTerm = getCurrentSolarTerm();
         const fingerprint = buildTalismanFingerprint({
             situationId: selectedSituation,
             sajuForm: submittedForm,
             targetMode,
+            solarTerm,
         });
         const existing = savedTalismans.find((item) => item.fingerprint && item.fingerprint === fingerprint);
         if (existing) {
-            showToast('이미 비밀 보관함에 간직 중인 고유 부적이 있습니다. 기존 부적을 확인해 주세요.');
+            showToast(`이번 ${solarTerm.kr}(${solarTerm.hanja}) 절기에 이미 간직 중인 고유 부적이 있습니다.`);
             setView('storage');
             return;
         }
@@ -138,7 +142,7 @@ function UserApp() {
     };
 
     const handleChargeComplete = () => {
-        const serial = generateSerialNumber();
+        const solarTerm = getCurrentSolarTerm();
         const mission = pickSituationMission(selectedSituation, keyword || activeSajuProfile?.name || '');
         const chip = SITUATION_CHIPS.find((c) => c.id === selectedSituation) || SITUATION_CHIPS[0];
         const prof = RECIPIENT_PROFILES.find((r) => r.id === recipientRole) || RECIPIENT_PROFILES[0];
@@ -148,11 +152,14 @@ function UserApp() {
             situationId: selectedSituation,
             sajuForm,
             targetMode,
+            solarTerm,
         });
+        const serial = generateDeterministicSerial(fingerprint);
         const designCode = computeDesignCode({
             situationId: selectedSituation,
             sajuProfile: activeSajuProfile,
             isForOther,
+            solarTerm,
         });
 
         setActiveTalisman({
@@ -164,6 +171,7 @@ function UserApp() {
             recipientRole: isForOther ? recipientRole : null,
             isReceivedGift: false,
             sajuProfile: activeSajuProfile,
+            solarTerm,
             fingerprint,
             designCode,
             serial,
