@@ -94,12 +94,14 @@ const HookLanding = ({
             {/* 초미니 헤더 */}
             <header className="max-w-5xl w-full mx-auto flex items-center justify-between py-2.5">
                 <div className="flex items-center gap-2.5">
-                    <div
-                        className="w-8 h-8 rounded-lg bg-hanji-cinnabar text-hanji-bg flex items-center justify-center font-serif font-bold text-sm shadow-hanji-card"
+                    <img
+                        src="/deok-symbol.png"
+                        alt=""
                         aria-hidden="true"
-                    >
-                        德
-                    </div>
+                        width={32}
+                        height={32}
+                        className="w-8 h-8 rounded-lg shadow-hanji-card shrink-0"
+                    />
                     <div className="flex items-baseline gap-1.5">
                         <span className="font-serif font-bold text-lg tracking-tight text-hanji-ink">더 덕</span>
                         <span className="font-serif text-xs font-bold text-hanji-celadon">The 德</span>
