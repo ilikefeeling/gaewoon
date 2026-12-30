@@ -230,7 +230,7 @@ const HookLanding = ({
                 {/* 상단 2줄 시그니처 헤더 */}
                 <section className="text-center space-y-2.5">
                     <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-hanji-surface/90 border border-hanji-border text-xs font-semibold text-hanji-muted shadow-hanji-card">
-                        <span className="text-hanji-celadon font-bold">로그인 불필요</span>
+                        <span className="text-hanji-celadon font-bold">무료 맞춤 발행</span>
                         <span className="text-hanji-border">|</span>
                         <span className="tabular-nums">{iljin.dateLabel} · {iljin.nameKr}({iljin.hanja})</span>
                     </div>
@@ -497,7 +497,7 @@ const HookLanding = ({
                 <footer className="space-y-1 text-center">
                     <p className="flex items-center justify-center gap-1.5 text-xs text-hanji-muted">
                         <ShieldCheck className="w-3.5 h-3.5 text-hanji-celadon shrink-0" aria-hidden="true" />
-                        <span>사주 맞춤 제작·확인 무료 · 비밀 보관함에 영구 보관할 때만 카카오 1초 로그인</span>
+                        <span>사주 판독·체험 무료 · 맞춤 부적 무료 발행 및 보관 시 카카오 1초 로그인</span>
                     </p>
                     {onOpenLegal && (
                         <div className="flex items-center justify-center gap-1.5 text-[11px] text-hanji-muted">

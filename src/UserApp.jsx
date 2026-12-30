@@ -60,7 +60,8 @@ function UserApp() {
 
     const [isLoggedIn, setIsLoggedIn] = useState(() => localStorage.getItem('gaewoon_logged_in') === 'true');
     const [savedTalismans, setSavedTalismans] = useState([]);
-    const [ownershipModal, setOwnershipModal] = useState({ show: false, imageData: null });
+    const [ownershipModal, setOwnershipModal] = useState({ show: false, mode: 'issue', imageData: null, situationId: null });
+    const [pendingSajuForm, setPendingSajuForm] = useState(null);
     const [legalModal, setLegalModal] = useState({ open: false, tab: 'terms' });
     const [toast, setToast] = useState(null);
     const toastTimerRef = useRef(null);
@@ -136,6 +137,15 @@ function UserApp() {
         if (existing) {
             showToast(`오늘 ${todayIljin.nameKr}(${todayIljin.hanja})에 이미 간직 중인 부적이 있습니다. 내일 ${tomorrowIljin.nameKr}(00:00)에 새로 발행해 보세요.`);
             setView('storage');
+            return;
+        }
+        // 무료 발행 직전 카카오 1초 로그인 게이트 (미로그인 시 회원 기록 및 일일 안내 동의 확보)
+        if (!isLoggedIn) {
+            setPendingSajuForm(submittedForm);
+            setOwnershipModal({ show: true, mode: 'issue', imageData: null, situationId: selectedSituation });
+            if (import.meta.env.VITE_KAKAO_JAVASCRIPT_KEY) {
+                loadKakaoSdk();
+            }
             return;
         }
         const profile = calculateSajuProfile(submittedForm);
@@ -224,7 +234,32 @@ function UserApp() {
             if (ownedItem.fingerprint && prev.some((i) => i.fingerprint === ownedItem.fingerprint)) {
                 return prev;
             }
-            return [ownedItem, ...prev.filter((i) => i.id !== ownedItem.id)];
+            const nextList = [ownedItem, ...prev.filter((i) => i.id !== ownedItem.id)];
+            // Firestore 회원 활동 통계 비동기 동기화 (일일 안내 타겟팅용)
+            (async () => {
+                try {
+                    const [{ auth, firestore }, { doc, setDoc }] = await Promise.all([
+                        import('./firebase'),
+                        import('firebase/firestore'),
+                    ]);
+                    if (auth.currentUser) {
+                        await setDoc(
+                            doc(firestore, 'users', auth.currentUser.uid),
+                            {
+                                talismanCount: nextList.length,
+                                mainGoal: ownedItem.situationId || 'peace',
+                                lastIssuedIljin: ownedItem.issuedIljin?.nameKr || getTodayIljin().nameKr,
+                                lastIssuedAt: new Date(),
+                                lastLogin: new Date(),
+                            },
+                            { merge: true }
+                        );
+                    }
+                } catch {
+                    // Non-critical sync skip
+                }
+            })();
+            return nextList;
         });
         sessionStorage.removeItem(PENDING_OWNERSHIP_KEY);
 
@@ -247,24 +282,37 @@ function UserApp() {
         } catch {
             // Ignore
         }
-        setOwnershipModal({ show: true, imageData });
+        setOwnershipModal({ show: true, mode: 'save', imageData, situationId: activeTalisman.situationId });
         if (import.meta.env.VITE_KAKAO_JAVASCRIPT_KEY) {
             loadKakaoSdk();
         }
     };
 
-    const handleKakaoOwnershipLogin = async () => {
+    const handleKakaoOwnershipLogin = async (dailyAlertAgreed = true) => {
+        const modalMode = ownershipModal.mode || 'save';
+        const pendingImage = ownershipModal.imageData;
+
         const completeAuth = async () => {
             setIsLoggedIn(true);
             localStorage.setItem('gaewoon_logged_in', 'true');
-            setOwnershipModal({ show: false, imageData: null });
-            try {
-                const { scheduleLuckyTimeNotification } = await import('./utils/notification');
-                await scheduleLuckyTimeNotification().catch(() => {});
-            } catch {
-                // Non-critical notification skip
+            localStorage.setItem('gaewoon_daily_alert_agreed', dailyAlertAgreed ? 'true' : 'false');
+            setOwnershipModal({ show: false, mode: 'issue', imageData: null, situationId: null });
+            if (dailyAlertAgreed) {
+                try {
+                    const { scheduleLuckyTimeNotification } = await import('./utils/notification');
+                    await scheduleLuckyTimeNotification().catch(() => {});
+                } catch {
+                    // Non-critical notification skip
+                }
             }
-            commitOwnership(activeTalisman, ownershipModal.imageData);
+            if (modalMode === 'issue' && pendingSajuForm) {
+                const profile = calculateSajuProfile(pendingSajuForm);
+                setPendingSajuForm(null);
+                setActiveSajuProfile(profile);
+                setView('charge');
+            } else {
+                commitOwnership(activeTalisman, pendingImage);
+            }
         };
 
         const kakaoKey = import.meta.env.VITE_KAKAO_JAVASCRIPT_KEY;
@@ -292,6 +340,8 @@ function UserApp() {
                         try {
                             const kakaoId = res.id;
                             const nickname = res.properties?.nickname || 'Guest';
+                            const kakaoEmail = res.kakao_account?.email || '';
+                            const todayIljin = getTodayIljin();
                             const [{ auth, firestore, signInAnonymously }, { doc, getDoc, setDoc }] = await Promise.all([
                                 import('./firebase'),
                                 import('firebase/firestore'),
@@ -301,16 +351,27 @@ function UserApp() {
                                 try {
                                     const userRef = doc(firestore, 'users', user.uid);
                                     const snap = await getDoc(userRef);
+                                    const basePayload = {
+                                        kakaoId,
+                                        nickname,
+                                        ...(kakaoEmail ? { email: kakaoEmail } : {}),
+                                        firebaseUid: user.uid,
+                                        dailyAlertAgreed: Boolean(dailyAlertAgreed),
+                                        dailyAlertAgreedAt: dailyAlertAgreed ? new Date() : null,
+                                        mainGoal: selectedSituation || 'peace',
+                                        lastIssuedIljin: todayIljin.nameKr,
+                                        talismanCount: savedTalismans.length,
+                                        lastLogin: new Date(),
+                                        status: 'Active',
+                                    };
                                     if (!snap.exists()) {
                                         await setDoc(userRef, {
-                                            kakaoId,
-                                            nickname,
-                                            firebaseUid: user.uid,
+                                            ...basePayload,
                                             createdAt: new Date(),
                                             tier: 'free',
                                         });
                                     } else {
-                                        await setDoc(userRef, { lastLogin: new Date() }, { merge: true });
+                                        await setDoc(userRef, basePayload, { merge: true });
                                     }
                                 } catch {
                                     // Non-critical sync failure
@@ -474,12 +535,14 @@ function UserApp() {
                     />
                 )}
 
-                {ownershipModal.show && activeTalisman && (
+                {ownershipModal.show && (ownershipModal.mode === 'issue' || activeTalisman) && (
                     <OwnershipAuthModal
                         talisman={activeTalisman}
+                        situationId={ownershipModal.situationId || selectedSituation}
+                        mode={ownershipModal.mode}
                         onKakaoLogin={handleKakaoOwnershipLogin}
                         onOpenLegal={openLegal}
-                        onClose={() => setOwnershipModal({ show: false, imageData: null })}
+                        onClose={() => setOwnershipModal({ show: false, mode: 'issue', imageData: null, situationId: null })}
                     />
                 )}
 

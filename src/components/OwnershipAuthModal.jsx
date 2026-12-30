@@ -1,9 +1,11 @@
-import React, { useEffect } from 'react';
-import { X, ShieldCheck, Lock } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { X, ShieldCheck, Lock, Bell } from 'lucide-react';
 import { SITUATION_CHIPS } from '../utils/luck_logic';
 
-// 부적을 내 비밀 보관함에 영구 봉인(소유)할 때만 뜨는 모달
-const OwnershipAuthModal = ({ talisman, onKakaoLogin, onOpenLegal, onClose }) => {
+// 무료 발행 직전 또는 비밀 보관함 영구 간직 시 뜨는 카카오 1초 로그인 모달
+const OwnershipAuthModal = ({ talisman, situationId, mode = 'issue', onKakaoLogin, onOpenLegal, onClose }) => {
+    const [dailyAlertAgreed, setDailyAlertAgreed] = useState(true);
+
     useEffect(() => {
         const handleEsc = (e) => {
             if (e.key === 'Escape') onClose();
@@ -12,7 +14,9 @@ const OwnershipAuthModal = ({ talisman, onKakaoLogin, onOpenLegal, onClose }) =>
         return () => window.removeEventListener('keydown', handleEsc);
     }, [onClose]);
 
-    const chip = SITUATION_CHIPS.find((c) => c.id === talisman?.situationId) || SITUATION_CHIPS[0];
+    const resolvedSituationId = situationId || talisman?.situationId;
+    const chip = SITUATION_CHIPS.find((c) => c.id === resolvedSituationId) || SITUATION_CHIPS[0];
+    const isIssueMode = mode === 'issue';
 
     return (
         <div
@@ -29,13 +33,13 @@ const OwnershipAuthModal = ({ talisman, onKakaoLogin, onOpenLegal, onClose }) =>
                 <button
                     type="button"
                     onClick={onClose}
-                    aria-label="비밀 보관함 로그인 창 닫기"
+                    aria-label="카카오 로그인 창 닫기"
                     className="absolute top-4 right-4 p-2 rounded-full text-hanji-muted hover:bg-hanji-warm hover:text-hanji-ink transition-colors"
                 >
                     <X className="w-5 h-5" aria-hidden="true" />
                 </button>
 
-                {/* 봉인된 봉투 아이콘 + 제목 (썸네일 노출 대신 봉인 상태 유지!) */}
+                {/* 봉인된 봉투 아이콘 + 제목 */}
                 <div className="flex items-center gap-4 pt-1">
                     <div className="w-16 h-24 rounded-2xl bg-hanji-warm border border-hanji-border flex flex-col items-center justify-center shrink-0 shadow-hanji-card">
                         <div className="w-9 h-9 rounded-lg bg-hanji-cinnabar text-hanji-bg font-serif font-bold text-base flex items-center justify-center">
@@ -47,13 +51,23 @@ const OwnershipAuthModal = ({ talisman, onKakaoLogin, onOpenLegal, onClose }) =>
                     <div className="space-y-1.5 min-w-0 pr-6">
                         <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-hanji-celadon-soft text-hanji-celadon text-[11px] font-bold">
                             <Lock className="w-3 h-3" aria-hidden="true" />
-                            100% 비공개 보관
+                            {isIssueMode ? '무료 맞춤 발행 · 100% 비공개' : '100% 비공개 보관'}
                         </span>
                         <h3 id="ownership-modal-title" className="font-serif text-lg font-bold text-hanji-ink leading-snug">
-                            [{chip.headline}]을<br />내 비밀 보관함에 간직할까요?
+                            {isIssueMode ? (
+                                <>
+                                    [{chip.headline}]을<br />무료로 발행할까요?
+                                </>
+                            ) : (
+                                <>
+                                    [{chip.headline}]을<br />내 비밀 보관함에 간직할까요?
+                                </>
+                            )}
                         </h3>
                         <p className="text-xs text-hanji-muted leading-relaxed">
-                            카카오 1초 로그인으로 내 비밀 보관함에 안전하게 보관하고, 매일 조용히 꾹 눌러 기운을 발효시켜 보세요.
+                            {isIssueMode
+                                ? '사주 만세력 판독이 완료되었습니다. 카카오 1초 로그인으로 고유 부적을 무료 발행하고 내 보관함에 안전하게 기록합니다.'
+                                : '카카오 1초 로그인으로 내 비밀 보관함에 안전하게 보관하고, 매일 조용히 꾹 눌러 기운을 발효시켜 보세요.'}
                         </p>
                     </div>
                 </div>
@@ -66,21 +80,39 @@ const OwnershipAuthModal = ({ talisman, onKakaoLogin, onOpenLegal, onClose }) =>
                     </li>
                     <li className="flex items-center gap-2">
                         <ShieldCheck className="w-4 h-4 text-hanji-celadon shrink-0" aria-hidden="true" />
-                        <span>매일 1회 조용히 확인할수록 7일 숙성·발효 게이지 누적</span>
+                        <span>매일 자정(00:00) 바뀌는 새 일진(60갑자) 기운에 맞춰 재발행 가능</span>
                     </li>
                 </ul>
+
+                {/* 일일 개운 안내 수신 동의 (선택) */}
+                <label className="flex items-start gap-2.5 p-3 rounded-2xl bg-hanji-celadon-soft/45 border border-hanji-celadon/25 cursor-pointer select-none">
+                    <input
+                        type="checkbox"
+                        checked={dailyAlertAgreed}
+                        onChange={(e) => setDailyAlertAgreed(e.target.checked)}
+                        className="mt-0.5 w-4 h-4 accent-[#C85A6B] rounded shrink-0"
+                    />
+                    <span className="text-xs text-hanji-ink leading-relaxed">
+                        <span className="font-bold inline-flex items-center gap-1">
+                            <Bell className="w-3.5 h-3.5 text-hanji-celadon" aria-hidden="true" />
+                            매일 새 일진(00:00) 개운 안내 받기
+                        </span>{' '}
+                        <span className="text-hanji-muted">(선택 · 언제든 해제 가능)</span>
+                    </span>
+                </label>
 
                 {/* 공식 카카오 버튼 */}
                 <div className="space-y-2.5">
                     <button
                         type="button"
-                        onClick={onKakaoLogin}
+                        data-testid="kakao-login-submit"
+                        onClick={() => onKakaoLogin(dailyAlertAgreed)}
                         className="w-full py-4 px-5 rounded-2xl bg-[#FEE500] hover:bg-[#F5DC00] text-[#191919] font-bold text-sm sm:text-base flex items-center justify-center gap-2.5 shadow-hanji-card transition-transform active:scale-[0.98]"
                     >
                         <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                             <path d="M12 3C6.477 3 2 6.463 2 10.733c0 2.752 1.842 5.164 4.622 6.512-.202.755-.733 2.734-.84 3.162-.131.525.192.518.405.377.167-.111 2.66-1.808 3.741-2.54.671.096 1.364.147 2.072.147 5.523 0 10-3.463 10-7.658C22 6.463 17.523 3 12 3z" />
                         </svg>
-                        <span>카카오 1초 로그인으로 비밀 보관하기</span>
+                        <span>{isIssueMode ? '카카오 1초 로그인으로 무료 발행하기' : '카카오 1초 로그인으로 비밀 보관하기'}</span>
                     </button>
                     <p className="text-[11px] text-center text-hanji-muted leading-relaxed">
                         로그인 시{' '}
@@ -98,7 +130,7 @@ const OwnershipAuthModal = ({ talisman, onKakaoLogin, onOpenLegal, onClose }) =>
                         onClick={onClose}
                         className="w-full py-2.5 text-xs font-semibold text-hanji-muted hover:text-hanji-ink transition-colors"
                     >
-                        나중에 보관할게요
+                        {isIssueMode ? '조금 더 둘러볼게요' : '나중에 보관할게요'}
                     </button>
                 </div>
             </div>
