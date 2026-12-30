@@ -1,184 +1,201 @@
 import React, { useMemo, useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import { collection, getDocs } from 'firebase/firestore';
+import { Clock, Package, CheckCircle2, Users, ArrowRight, Landmark } from 'lucide-react';
 import { firestore } from '../../firebase';
-import { getActiveWishTree } from '../../utils/luck_logic';
+import { SITUATION_CHIPS } from '../../utils/luck_logic';
+import { listAllOrders, getBankConfig, ORDER_STATUS_META } from '../../utils/orderStore';
 
-const StatCard = ({ title, value, change, icon, color }) => (
-    <div className="bg-gray-800 p-6 rounded-xl border border-gray-700">
-        <div className="flex justify-between items-start">
-            <div>
-                <p className="text-gray-400 text-sm font-medium mb-1">{title}</p>
-                <h3 className="text-2xl font-bold text-white">{value}</h3>
-            </div>
-            <div className={`p-2 rounded-lg bg-opacity-20 ${color} bg-white`}>
-                <span className="text-xl">{icon}</span>
+const KpiCard = ({ title, value, sub, Icon, accent }) => (
+    <div className="bg-[#171B24] p-5 rounded-2xl border border-gray-800 space-y-3">
+        <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold text-gray-400">{title}</span>
+            <div className={`w-9 h-9 rounded-xl flex items-center justify-center ${accent}`}>
+                <Icon className="w-4 h-4" aria-hidden="true" />
             </div>
         </div>
-        <div className="mt-4 flex items-center text-sm">
-            <span className={change.startsWith('+') ? 'text-green-400' : 'text-red-400'}>
-                {change}
-            </span>
-            <span className="text-gray-500 ml-2">from last month</span>
-        </div>
+        <div className="text-2xl font-extrabold text-white tabular-nums">{value}</div>
+        <div className="text-xs text-gray-400 tabular-nums">{sub}</div>
     </div>
 );
 
 const AdminDashboard = () => {
-    // Dynamically generate stats based on WISH_TREE
-    const [wishTree, setWishTree] = useState(getActiveWishTree());
+    const [orders, setOrders] = useState([]);
+    const [userCount, setUserCount] = useState(0);
+    const [bank, setBank] = useState(getBankConfig);
+
+    const loadAll = async () => {
+        const list = await listAllOrders();
+        setOrders(list);
+        setBank(getBankConfig());
+        try {
+            const usersSnap = await getDocs(collection(firestore, 'users'));
+            setUserCount(usersSnap.size);
+        } catch {
+            // Non-blocking
+        }
+    };
 
     useEffect(() => {
-        const handleUpdate = () => setWishTree(getActiveWishTree());
-        window.addEventListener('wishTreeUpdated', handleUpdate);
-        return () => window.removeEventListener('wishTreeUpdated', handleUpdate);
-    }, []);
-
-    const WISH_TREE = wishTree;
-
-    const categories = useMemo(() => {
-        return WISH_TREE ? Object.values(WISH_TREE) : [];
-    }, [WISH_TREE]);
-
-    const [stats, setStats] = useState({
-        users: 0,
-        revenue: 0,
-        talismans: 0
-    });
-
-    useEffect(() => {
-        const fetchStats = async () => {
-            try {
-                // Users
-                const usersSnap = await getDocs(collection(firestore, "users"));
-                const userCount = usersSnap.size;
-
-                // Revenue (Transactions)
-                const txSnap = await getDocs(collection(firestore, "transactions"));
-                let totalRev = 0;
-                txSnap.forEach(doc => {
-                    totalRev += parseFloat(doc.data().amount || 0);
-                });
-
-                setStats({
-                    users: userCount,
-                    revenue: totalRev,
-                    talismans: 0 // Talismans are in local storage for now, so we can't count globally yet without syncing
-                });
-            } catch (e) {
-                console.error("Dashboard Stats Error:", e);
-            }
+        loadAll();
+        window.addEventListener('ordersUpdated', loadAll);
+        window.addEventListener('bankConfigUpdated', loadAll);
+        return () => {
+            window.removeEventListener('ordersUpdated', loadAll);
+            window.removeEventListener('bankConfigUpdated', loadAll);
         };
-        fetchStats();
     }, []);
 
-    const mockCounts = useMemo(() => {
-        if (!WISH_TREE) return {};
-        // Keep mock counts for categories as we don't have talisman sync yet
-        const counts = {};
-        Object.values(WISH_TREE).forEach(cat => {
-            const seed = cat.id.length * 100;
-            counts[cat.id] = Math.floor(Math.random() * 500) + seed;
-        });
-        return counts;
-    }, [WISH_TREE]);
+    const metrics = useMemo(() => {
+        const pending = orders.filter((o) => o.status === 'pending_deposit');
+        const crafting = orders.filter((o) => o.status === 'paid_crafting');
+        const shipped = orders.filter((o) => o.status === 'shipped');
+        const confirmedRevenue = [...crafting, ...shipped].reduce((sum, o) => sum + (Number(o.amount) || 0), 0);
+        const pendingRevenue = pending.reduce((sum, o) => sum + (Number(o.amount) || 0), 0);
+        return { pending, crafting, shipped, confirmedRevenue, pendingRevenue };
+    }, [orders]);
 
-    // Generate Mock Recent Activity using Real Labels (Reflecting ALL Categories)
-    const activities = useMemo(() => {
-        if (!WISH_TREE) return [];
-        const cats = Object.values(WISH_TREE);
-        if (cats.length === 0) return [];
+    const themeStats = useMemo(() => {
+        return SITUATION_CHIPS.map((chip) => ({
+            ...chip,
+            count: orders.filter((o) => o.situationId === chip.id).length,
+        }));
+    }, [orders]);
 
-        // Map EACH category to an activity entry to prove synchronization
-        return cats.map((cat, index) => {
-            const items = cat.items || [];
-            const randomItem = items.length > 0
-                ? items[Math.floor(Math.random() * items.length)]
-                : { label: 'Unknown (Unknown)' };
+    const urgentOrders = useMemo(
+        () => orders.filter((o) => o.status === 'pending_deposit' || o.status === 'paid_crafting').slice(0, 6),
+        [orders]
+    );
 
-            const visual = cat.visual || { accent: '#ffffff' };
-
-            return {
-                id: index + 1,
-                user: 1000 + index + 1,
-                // Clean label & Trim
-                catLabel: cat.label ? cat.label.split('(')[0].trim() : 'Unknown',
-                itemLabel: randomItem.label ? randomItem.label.split('(')[0].trim() : 'Unknown',
-                color: visual.accent,
-                time: `${(index + 1) * 2} minutes ago`
-            };
-        });
-    }, [WISH_TREE]);
+    const hasBank = Boolean(bank.bankName && bank.accountNumber);
 
     return (
-        <div>
-            <header className="mb-8">
-                <h2 className="text-3xl font-bold text-white">Dashboard Overview</h2>
-                <p className="text-gray-400 mt-2">Welcome back, Admin. System is synced with App Data.</p>
+        <div className="space-y-6 max-w-6xl">
+            <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                    <h2 className="text-2xl sm:text-3xl font-extrabold text-white">개운당 운영 대시보드</h2>
+                    <p className="text-sm text-gray-400 mt-1">실물 부적 밀봉 등기(₩50,000 무통장) 실시간 운영 현황</p>
+                </div>
+                <Link
+                    to="/admin/payments"
+                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-rose-500 hover:bg-rose-600 text-white text-xs font-bold transition-colors shrink-0"
+                >
+                    <span>주문 · 입금 · 계좌 관리</span>
+                    <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                </Link>
             </header>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-                <StatCard title="Total Users" value={stats.users.toLocaleString()} change="+New" icon="👥" color="text-blue-500" />
-                <StatCard title="Revenue" value={`$${stats.revenue.toFixed(2)}`} change="+Real" icon="💰" color="text-green-500" />
-                <StatCard title="Talismans" value="N/A" change="Local" icon="📜" color="text-purple-500" />
-                <StatCard title="Creator Wishes" value={mockCounts.creator} change="+New" icon="🎬" color="text-pink-500" />
+            {/* 입금 계좌 미설정 알림 배너 */}
+            {!hasBank && (
+                <div className="rounded-2xl bg-amber-500/10 border border-amber-500/35 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="flex items-center gap-3">
+                        <Landmark className="w-5 h-5 text-amber-400 shrink-0" aria-hidden="true" />
+                        <div className="text-xs sm:text-sm text-amber-100">
+                            <strong>입금 계좌가 아직 미정(미설정) 상태입니다.</strong> 계좌 확정 시 <span className="underline">실물 등기 · 입금 관리</span>에서 바로 등록할 수 있습니다.
+                        </div>
+                    </div>
+                    <Link
+                        to="/admin/payments"
+                        className="px-3.5 py-2 rounded-xl bg-amber-400 text-gray-900 text-xs font-extrabold shrink-0 text-center"
+                    >
+                        계좌 설정하기
+                    </Link>
+                </div>
+            )}
+
+            {/* 4대 실전 원화 KPI */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <KpiCard
+                    title="입금 확인 대기"
+                    value={`${metrics.pending.length}건`}
+                    sub={`예정 금액 ₩${metrics.pendingRevenue.toLocaleString('ko-KR')}`}
+                    Icon={Clock}
+                    accent="bg-amber-500/15 text-amber-400"
+                />
+                <KpiCard
+                    title="제작 · 등기 발송 대기"
+                    value={`${metrics.crafting.length}건`}
+                    sub="입금 확인 완료 · 등기번호 미입력"
+                    Icon={Package}
+                    accent="bg-blue-500/15 text-blue-400"
+                />
+                <KpiCard
+                    title="확정 매출 (입금완료+발송)"
+                    value={`₩${metrics.confirmedRevenue.toLocaleString('ko-KR')}`}
+                    sub={`발송 완료 ${metrics.shipped.length}건`}
+                    Icon={CheckCircle2}
+                    accent="bg-emerald-500/15 text-emerald-400"
+                />
+                <KpiCard
+                    title="누적 주문 / 회원"
+                    value={`${orders.length}건 / ${userCount}명`}
+                    sub={`단가 ₩${(bank.price || 50000).toLocaleString('ko-KR')} (무통장)`}
+                    Icon={Users}
+                    accent="bg-rose-500/15 text-rose-400"
+                />
             </div>
 
-            <div className="bg-gray-800 p-6 rounded-xl border border-gray-700 mb-8">
-                <h3 className="text-lg font-bold text-white mb-4">Category Distribution</h3>
-                <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
-                    {categories.map(cat => (
-                        <div key={cat.id} className="bg-gray-700/50 p-4 rounded-lg text-center border border-gray-600">
-                            <div className="text-2xl mb-2">{cat.icon}</div>
-                            <div className="text-sm text-gray-400 mb-1">{cat.label ? cat.label.split('(')[0].trim() : cat.label}</div>
-                            <div className={`text-xl font-bold font-mono ${cat.color}`}>
-                                {mockCounts[cat.id] || 0}
-                            </div>
+            {/* 주제별 실물 부적 주문 분포 */}
+            <section className="bg-[#171B24] p-6 rounded-2xl border border-gray-800 space-y-4">
+                <h3 className="text-base font-bold text-white">5대 부적 주제별 실물 주문 현황</h3>
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+                    {themeStats.map((t) => (
+                        <div key={t.id} className="bg-[#11141B] p-4 rounded-xl border border-gray-800 text-center space-y-1.5">
+                            <div className="font-serif text-xl font-bold text-rose-300">{t.hanja}</div>
+                            <div className="text-xs font-semibold text-gray-300">{t.label}</div>
+                            <div className="text-lg font-extrabold text-white tabular-nums">{t.count}건</div>
                         </div>
                     ))}
                 </div>
-            </div>
+            </section>
 
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                <div className="bg-gray-800 p-6 rounded-xl border border-gray-700">
-                    <h3 className="text-lg font-bold text-white mb-4">Recent Activity</h3>
-                    <div className="space-y-4">
-                        {activities.map((act) => (
-                            <div key={act.id} className="flex items-center justify-between py-2 border-b border-gray-700 last:border-0">
-                                <div className="flex items-center">
-                                    <div className="w-8 h-8 rounded-full bg-gray-700 flex items-center justify-center mr-3 text-xs">U{act.id}</div>
-                                    <div>
-                                        <div className="text-sm text-white">
-                                            User #{act.user} created a <span style={{ color: act.color, fontWeight: 'bold' }}>{act.catLabel} &gt; {act.itemLabel}</span> talisman
+            {/* 오늘 처리할 긴급 주문 리스트 */}
+            <section className="bg-[#171B24] p-6 rounded-2xl border border-gray-800 space-y-4">
+                <div className="flex items-center justify-between">
+                    <h3 className="text-base font-bold text-white">처리 대기 주문 (입금 확인 · 발송 대기)</h3>
+                    <Link to="/admin/payments" className="text-xs font-bold text-rose-400 hover:underline">
+                        전체 관리 보기 →
+                    </Link>
+                </div>
+
+                {urgentOrders.length === 0 ? (
+                    <div className="py-10 text-center text-sm text-gray-500 border border-dashed border-gray-800 rounded-xl">
+                        현재 대기 중인 실물 등기 주문이 없습니다.
+                    </div>
+                ) : (
+                    <div className="divide-y divide-gray-800">
+                        {urgentOrders.map((ord) => {
+                            const st = ORDER_STATUS_META[ord.status] || ORDER_STATUS_META.pending_deposit;
+                            return (
+                                <div key={ord.id} className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                                    <div className="space-y-0.5 min-w-0">
+                                        <div className="flex items-center gap-2">
+                                            <span className="text-xs font-mono font-bold text-white">{ord.id}</span>
+                                            <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold border ${st.adminClass}`}>
+                                                {st.label}
+                                            </span>
                                         </div>
-                                        <div className="text-xs text-gray-500">{act.time}</div>
+                                        <div className="text-xs text-gray-400 truncate">
+                                            {ord.headline} · 입금자 <strong className="text-gray-200">{ord.depositorName}</strong> · 받는분 {ord.receiver} ({ord.phone})
+                                        </div>
+                                    </div>
+                                    <div className="flex items-center gap-3 shrink-0">
+                                        <span className="text-sm font-bold text-white tabular-nums">
+                                            ₩{Number(ord.amount || 50000).toLocaleString('ko-KR')}
+                                        </span>
+                                        <Link
+                                            to="/admin/payments"
+                                            className="px-3 py-1.5 rounded-lg bg-gray-800 hover:bg-gray-700 text-xs font-bold text-white"
+                                        >
+                                            처리
+                                        </Link>
                                     </div>
                                 </div>
-                                <span className="text-xs text-indigo-400 cursor-pointer hover:text-indigo-300">View</span>
-                            </div>
-                        ))}
+                            );
+                        })}
                     </div>
-                </div>
-
-                <div className="bg-gray-800 p-6 rounded-xl border border-gray-700">
-                    <h3 className="text-lg font-bold text-white mb-4">System Status</h3>
-                    <div className="space-y-4">
-                        <div className="flex justify-between items-center">
-                            <span className="text-gray-400">Logic Version</span>
-                            <span className="text-white font-mono">v1.2.3 (Full Sync)</span>
-                        </div>
-                        <div className="flex justify-between items-center">
-                            <span className="text-gray-400">Database Load</span>
-                            <div className="w-32 bg-gray-700 rounded-full h-2">
-                                <div className="bg-blue-500 h-2 rounded-full" style={{ width: '35%' }}></div>
-                            </div>
-                        </div>
-                        <div className="flex justify-between items-center">
-                            <span className="text-gray-400">API Latency</span>
-                            <span className="text-white font-mono">42ms</span>
-                        </div>
-                    </div>
-                </div>
-            </div>
+                )}
+            </section>
         </div>
     );
 };

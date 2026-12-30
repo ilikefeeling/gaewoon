@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
-
+Disallow: /admin
 Sitemap: https://gaewoon-hunter-sigil-2026.web.app/sitemap.xml

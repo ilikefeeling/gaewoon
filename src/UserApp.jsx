@@ -1,295 +1,435 @@
-import React, { useState, useEffect } from 'react';
-import { auth, firestore, signInAnonymously } from './firebase';
-import { doc, getDoc, setDoc, enableNetwork } from 'firebase/firestore';
-import ParticleBackground from './components/ParticleBackground';
-import LoginScreen from './components/LoginScreen';
-import Dashboard from './components/Dashboard';
-import StorageView from './components/StorageView';
-import PaymentCheckout from './components/PaymentCheckout';
-import { RitualInput, AlchemyLoader, TalismanResult } from './components/TalismanFeatures';
-import { scheduleLuckyTimeNotification } from './utils/notification';
-import { useNavigate } from 'react-router-dom';
+import React, { useState, useEffect, useCallback, useRef, Suspense, lazy } from 'react';
+import HookLanding from './components/HookLanding';
+import {
+    SITUATION_CHIPS,
+    RECIPIENT_PROFILES,
+    calculateSajuProfile,
+    generateSerialNumber,
+    pickSituationMission,
+} from './utils/luck_logic';
 
-// --- Constants ---
-const IS_DEV_MODE = true; // In prod, set to false
-const EXEPIRE_MS = 24 * 60 * 60 * 1000;
+// 비-랜딩 화면 및 모달 지연 로딩 (초기 첫 화면에서 Firebase/Capacitor 0 KB 로드)
+const SajuInputStep = lazy(() => import('./components/SajuInputStep'));
+const ChargeRitual = lazy(() => import('./components/QuickRitualFlow').then((m) => ({ default: m.ChargeRitual })));
+const TalismanReveal = lazy(() => import('./components/QuickRitualFlow').then((m) => ({ default: m.TalismanReveal })));
+const OwnershipAuthModal = lazy(() => import('./components/OwnershipAuthModal'));
+const StorageView = lazy(() => import('./components/StorageView'));
+const LegalModal = lazy(() => import('./components/LegalModal'));
+
+let kakaoSdkPromise = null;
+const loadKakaoSdk = () => {
+    if (typeof window === 'undefined') return Promise.resolve(false);
+    if (window.Kakao) return Promise.resolve(true);
+    if (kakaoSdkPromise) return kakaoSdkPromise;
+    kakaoSdkPromise = new Promise((resolve) => {
+        const script = document.createElement('script');
+        script.src = 'https://developers.kakao.com/sdk/js/kakao.min.js';
+        script.async = true;
+        script.onload = () => resolve(Boolean(window.Kakao));
+        script.onerror = () => resolve(false);
+        document.head.appendChild(script);
+    });
+    return kakaoSdkPromise;
+};
+
+const PENDING_OWNERSHIP_KEY = 'gaewoon_pending_talisman';
 
 function UserApp() {
-    const [view, setView] = useState('login');
-    console.log("UserApp Render | View:", view); // Debug Log
-    const [userData, setUserData] = useState({
-        nameKr: '', nameHanja: '', dob: '', birthTime: '', gender: 'male', category: '', style: 'traditional'
+    const [view, setView] = useState('hook');
+    const [targetMode, setTargetMode] = useState('self');
+    const [recipientRole, setRecipientRole] = useState('partner');
+    const [selectedSituation, setSelectedSituation] = useState('ward');
+    const [keyword, setKeyword] = useState('');
+    const [sajuForm, setSajuForm] = useState({
+        name: '',
+        gender: 'female',
+        calendarType: 'solar',
+        birthYear: 1993,
+        birthMonth: 5,
+        birthDay: 15,
+        birthHourId: 'unknown',
     });
-    const [loadingStage, setLoadingStage] = useState(0);
+    const [activeSajuProfile, setActiveSajuProfile] = useState(null);
+    const [activeTalisman, setActiveTalisman] = useState(null);
+    const [incomingGift, setIncomingGift] = useState(null);
+
+    const [isLoggedIn, setIsLoggedIn] = useState(() => localStorage.getItem('gaewoon_logged_in') === 'true');
     const [savedTalismans, setSavedTalismans] = useState([]);
-    const [lPoints, setLPoints] = useState(0);
-    const [paymentModal, setPaymentModal] = useState({ show: false, talismanId: null });
-    const [dynamicPrice] = useState(import.meta.env.VITE_TALISMAN_PRICE || '9.99');
-    const navigate = useNavigate();
+    const [ownershipModal, setOwnershipModal] = useState({ show: false, imageData: null });
+    const [legalModal, setLegalModal] = useState({ open: false, tab: 'terms' });
+    const [toast, setToast] = useState(null);
+    const toastTimerRef = useRef(null);
 
-    // --- Helpers ---
-    const updateStreak = () => {
-        const today = new Date().toDateString();
-        const lastVisit = localStorage.getItem('gaewoon_last_visit');
-        let streak = parseInt(localStorage.getItem('gaewoon_streak') || '0');
+    const openLegal = useCallback((tab = 'terms') => {
+        setLegalModal({ open: true, tab });
+    }, []);
 
-        if (lastVisit === today) {
-            // Already visited separate logic if needed
-        } else {
-            const yesterday = new Date();
-            yesterday.setDate(yesterday.getDate() - 1);
+    const showToast = useCallback((message) => {
+        setToast(message);
+        if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+        toastTimerRef.current = setTimeout(() => {
+            setToast(null);
+        }, 3200);
+    }, []);
 
-            if (lastVisit === yesterday.toDateString()) {
-                streak += 1;
-            } else {
-                streak = 1;
-            }
-            localStorage.setItem('gaewoon_last_visit', today);
-            localStorage.setItem('gaewoon_streak', streak.toString());
-        }
-        return streak;
-    };
+    useEffect(() => () => {
+        if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    }, []);
 
-    const checkDailyLimit = () => {
-        if (IS_DEV_MODE) return false;
-        const today = new Date().toDateString();
-        const lastGenerated = localStorage.getItem('gaewoon_last_generated_date');
-        return lastGenerated === today;
-    };
-
-    const setDailyLimit = () => {
-        if (IS_DEV_MODE) return;
-        const today = new Date().toDateString();
-        localStorage.setItem('gaewoon_last_generated_date', today);
-    };
-
-    // --- Effects ---
     useEffect(() => {
-        // Load Data
-        const loaded = JSON.parse(localStorage.getItem('gaewoon_talismans') || '[]');
-        const points = parseInt(localStorage.getItem('gaewoon_l_points') || '0');
-        const now = Date.now();
-        const valid = loaded.filter(item => item.isPermanent || item.expiresAt > now);
+        try {
+            const loaded = JSON.parse(localStorage.getItem('gaewoon_talismans') || '[]');
+            setSavedTalismans(Array.isArray(loaded) ? loaded : []);
+        } catch {
+            setSavedTalismans([]);
+        }
 
-        setSavedTalismans(valid);
-        setLPoints(points);
-        localStorage.setItem('gaewoon_talismans', JSON.stringify(valid));
-
-        updateStreak();
-
-        // Init Kakao SDK
-        if (window.Kakao && !window.Kakao.isInitialized() && import.meta.env.VITE_KAKAO_JAVASCRIPT_KEY) {
-            window.Kakao.init(import.meta.env.VITE_KAKAO_JAVASCRIPT_KEY);
+        const params = new URLSearchParams(window.location.search);
+        const sealedTheme = params.get('sealed');
+        if (sealedTheme) {
+            const validChip = SITUATION_CHIPS.find((c) => c.id === sealedTheme) || SITUATION_CHIPS[0];
+            setIncomingGift({
+                situationId: validChip.id,
+                recipientName: params.get('to') || '',
+                keyword: params.get('vow') || '',
+            });
         }
     }, []);
 
     useEffect(() => {
-        if (view !== 'login') {
+        try {
             localStorage.setItem('gaewoon_talismans', JSON.stringify(savedTalismans));
+        } catch {
+            showToast('기기 저장 공간이 부족합니다. 오래된 항목을 정리해 주세요.');
         }
-    }, [savedTalismans]);
+    }, [savedTalismans, showToast]);
 
-    // --- Handlers ---
-    const handleLogin = async () => {
-        // Dev Bypass or No Key
-        if (!import.meta.env.VITE_KAKAO_JAVASCRIPT_KEY) {
-            console.warn("No Kakao Key found, bypassing login for DEV");
-            updateStreak();
-            await scheduleLuckyTimeNotification();
-            setTimeout(() => setView('dashboard'), 800);
+    const handlePickSelfTheme = (themeId) => {
+        setTargetMode('self');
+        setSelectedSituation(themeId);
+        setView('saju');
+    };
+
+    const handlePickForSomeone = () => {
+        setTargetMode('other');
+        const prof = RECIPIENT_PROFILES.find((r) => r.id === recipientRole) || RECIPIENT_PROFILES[0];
+        setSelectedSituation(prof.suggestedTheme);
+        setView('saju');
+    };
+
+    const handleSajuSubmit = (submittedForm) => {
+        setSajuForm(submittedForm);
+        const profile = calculateSajuProfile(submittedForm);
+        setActiveSajuProfile(profile);
+        setView('charge');
+    };
+
+    const handleChargeComplete = () => {
+        const serial = generateSerialNumber();
+        const mission = pickSituationMission(selectedSituation, keyword || activeSajuProfile?.name || '');
+        const chip = SITUATION_CHIPS.find((c) => c.id === selectedSituation) || SITUATION_CHIPS[0];
+        const prof = RECIPIENT_PROFILES.find((r) => r.id === recipientRole) || RECIPIENT_PROFILES[0];
+        const finalRecipient = targetMode === 'other' ? (activeSajuProfile?.name || prof.defaultName) : '';
+
+        setActiveTalisman({
+            id: Date.now().toString(),
+            situationId: selectedSituation,
+            headline: chip.headline,
+            keyword: keyword.trim(),
+            recipientName: finalRecipient,
+            recipientRole: targetMode === 'other' ? recipientRole : null,
+            isReceivedGift: false,
+            sajuProfile: activeSajuProfile,
+            serial,
+            mission,
+            peekDays: 1,
+            lastPeekDate: new Date().toDateString(),
+            createdAt: Date.now(),
+        });
+        setView('reveal');
+    };
+
+    // 도착한 비밀 선물 열람 (수신자 플래그 isReceivedGift: true -> 버튼 맥락 정확히 분기)
+    const handleOpenIncomingGift = () => {
+        if (!incomingGift) return;
+        const chip = SITUATION_CHIPS.find((c) => c.id === incomingGift.situationId) || SITUATION_CHIPS[0];
+        const mission = pickSituationMission(incomingGift.situationId, incomingGift.keyword);
+        setActiveTalisman({
+            id: Date.now().toString(),
+            situationId: incomingGift.situationId,
+            headline: chip.headline,
+            keyword: incomingGift.keyword,
+            recipientName: incomingGift.recipientName,
+            isReceivedGift: true,
+            serial: generateSerialNumber(),
+            mission,
+            peekDays: 1,
+            lastPeekDate: new Date().toDateString(),
+            createdAt: Date.now(),
+        });
+        setIncomingGift(null);
+        setView('reveal');
+    };
+
+    const commitOwnership = useCallback((talismanObj, imageData) => {
+        if (!talismanObj || !imageData) return;
+
+        const ownedItem = {
+            ...talismanObj,
+            imageData,
+            isPermanent: true,
+        };
+
+        setSavedTalismans((prev) => [ownedItem, ...prev.filter((i) => i.id !== ownedItem.id)]);
+        sessionStorage.removeItem(PENDING_OWNERSHIP_KEY);
+
+        showToast(
+            ownedItem.recipientName && !ownedItem.isReceivedGift
+                ? `${ownedItem.recipientName} 님의 마음을 내 비밀 보관함에 대신 품어두었습니다.`
+                : '내 비밀 보관함에 고이 간직되었습니다.'
+        );
+        setView('storage');
+    }, [showToast]);
+
+    const handleRequestOwnership = (imageData) => {
+        if (!activeTalisman) return;
+        if (isLoggedIn) {
+            commitOwnership(activeTalisman, imageData);
             return;
         }
+        try {
+            sessionStorage.setItem(PENDING_OWNERSHIP_KEY, JSON.stringify({ talisman: activeTalisman, imageData }));
+        } catch {
+            // Ignore
+        }
+        setOwnershipModal({ show: true, imageData });
+        if (import.meta.env.VITE_KAKAO_JAVASCRIPT_KEY) {
+            loadKakaoSdk();
+        }
+    };
 
-        if (!window.Kakao || !window.Kakao.isInitialized()) {
-            alert("Kakao SDK not initialized");
+    const handleKakaoOwnershipLogin = async () => {
+        const completeAuth = async () => {
+            setIsLoggedIn(true);
+            localStorage.setItem('gaewoon_logged_in', 'true');
+            setOwnershipModal({ show: false, imageData: null });
+            try {
+                const { scheduleLuckyTimeNotification } = await import('./utils/notification');
+                await scheduleLuckyTimeNotification().catch(() => {});
+            } catch {
+                // Non-critical notification skip
+            }
+            commitOwnership(activeTalisman, ownershipModal.imageData);
+        };
+
+        const kakaoKey = import.meta.env.VITE_KAKAO_JAVASCRIPT_KEY;
+        if (kakaoKey) {
+            const loaded = await loadKakaoSdk();
+            if (loaded && window.Kakao && !window.Kakao.isInitialized()) {
+                window.Kakao.init(kakaoKey);
+            }
+        }
+
+        if (!kakaoKey || !window.Kakao || !window.Kakao.isInitialized()) {
+            if (import.meta.env.DEV) {
+                await completeAuth();
+            } else {
+                showToast('카카오 로그인을 준비 중입니다. 잠시 후 다시 시도해 주세요.');
+            }
             return;
         }
 
         window.Kakao.Auth.login({
-            success: function (authObj) {
+            success: () => {
                 window.Kakao.API.request({
                     url: '/v2/user/me',
-                    success: async function (res) {
+                    success: async (res) => {
                         try {
                             const kakaoId = res.id;
-                            const nickname = res.properties?.nickname;
-                            console.log("Kakao Login Success:", kakaoId, nickname);
-
+                            const nickname = res.properties?.nickname || 'Guest';
+                            const [{ auth, firestore, signInAnonymously }, { doc, getDoc, setDoc }] = await Promise.all([
+                                import('./firebase'),
+                                import('firebase/firestore'),
+                            ]);
                             const { user } = await signInAnonymously(auth);
-                            console.log("Firebase Anon Login Success:", user.uid);
-
-                            // Fire-and-forget Firestore Sync (Background)
-                            const syncPromise = (async () => {
+                            (async () => {
                                 try {
-                                    const userRef = doc(firestore, "users", kakaoId.toString());
-                                    const userSnap = await getDoc(userRef);
-                                    if (!userSnap.exists()) {
+                                    const userRef = doc(firestore, 'users', user.uid);
+                                    const snap = await getDoc(userRef);
+                                    if (!snap.exists()) {
                                         await setDoc(userRef, {
                                             kakaoId,
-                                            nickname: nickname || 'Guest',
+                                            nickname,
                                             firebaseUid: user.uid,
                                             createdAt: new Date(),
-                                            lPoints: 0,
-                                            tier: 'free'
+                                            tier: 'free',
                                         });
                                     } else {
                                         await setDoc(userRef, { lastLogin: new Date() }, { merge: true });
                                     }
-                                    console.log("Background Firestore Sync Success");
-                                } catch (err) {
-                                    console.warn("Background Firestore Sync Failed (Non-critical):", err);
+                                } catch {
+                                    // Non-critical sync failure
                                 }
                             })();
-
-                            updateStreak();
-                            await scheduleLuckyTimeNotification();
-
-                            // Proceed immediately without waiting for DB
-                            setTimeout(() => {
-                                setView('dashboard');
-                            }, 800);
-
-                        } catch (e) {
-                            console.error("Firebase Login Fatal Error", e);
-                            alert("Login Error: " + e.message);
+                            await completeAuth();
+                        } catch {
+                            showToast('로그인 처리 중 문제가 발생했습니다. 다시 시도해 주세요.');
                         }
                     },
-                    fail: function (error) {
-                        alert("Kakao User Info Error: " + JSON.stringify(error));
+                    fail: () => {
+                        showToast('카카오 정보를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.');
                     },
                 });
             },
-            fail: function (err) {
-                alert("Kakao Login Failed: " + JSON.stringify(err));
+            fail: () => {
+                showToast('로그인이 취소되었습니다. 비로그인 상태로 계속 이용하실 수 있습니다.');
             },
         });
     };
 
-    const startCreation = () => {
-        setUserData({ nameKr: '', nameHanja: '', dob: '', birthTime: '', gender: 'male', category: '', style: 'traditional' });
-        setView('input');
+    const handleLogout = () => {
+        setIsLoggedIn(false);
+        localStorage.removeItem('gaewoon_logged_in');
+        showToast('로그아웃되었습니다.');
     };
 
-    const submitRitual = () => {
-        setView('alchemy');
-        let stage = 0;
-        const interval = setInterval(() => {
-            stage++;
-            setLoadingStage(stage);
-            if (stage >= 6) {
-                clearInterval(interval);
-                setTimeout(() => {
-                    setDailyLimit();
-                    updateStreak();
-                    const newPoints = lPoints + 100;
-                    setLPoints(newPoints);
-                    localStorage.setItem('gaewoon_l_points', newPoints.toString());
-                    setView('result');
-                }, 1000);
+    const handleWithdrawAccount = async () => {
+        try {
+            const [{ auth, firestore }, { doc, deleteDoc }] = await Promise.all([
+                import('./firebase'),
+                import('firebase/firestore'),
+            ]);
+            if (auth.currentUser) {
+                await deleteDoc(doc(firestore, 'users', auth.currentUser.uid)).catch(() => {});
             }
-        }, 1200);
-    };
-
-    const handleKeep = (imageData) => {
-        const newTalisman = {
-            id: Date.now().toString(),
-            ...userData,
-            imageData,
-            createdAt: Date.now(),
-            expiresAt: Date.now() + EXEPIRE_MS,
-            isPermanent: false
-        };
-        setSavedTalismans(prev => [newTalisman, ...prev]);
-        alert('보관함에 저장되었습니다. (24시간 유효)');
-        setView('storage');
-    };
-
-    const handleMakePermanent = (id) => {
-        setPaymentModal({ show: true, talismanId: id });
-    };
-
-    const onPaymentSuccess = async () => {
-        if (!paymentModal.talismanId) return;
-
-        setSavedTalismans(prev => prev.map(item =>
-            item.id === paymentModal.talismanId ? { ...item, isPermanent: true, expiresAt: null } : item
-        ));
-
-        // Firestore update if logged in
-        if (auth.currentUser) {
-            const userRef = doc(firestore, "users", auth.currentUser.uid || "anon");
-            // In a real app, you'd sync this specific talisman's permanent status to Firestore subcollection
-            console.log("Synced to Firestore (simulated for MVP)");
+        } catch {
+            // Non-critical cleanup
         }
+        setIsLoggedIn(false);
+        setSavedTalismans([]);
+        localStorage.removeItem('gaewoon_logged_in');
+        localStorage.removeItem('gaewoon_talismans');
+        sessionStorage.removeItem(PENDING_OWNERSHIP_KEY);
+        showToast('보관함 탈퇴 및 기기 내 정보가 모두 삭제되었습니다.');
+        setView('hook');
+    };
 
-        alert('결제가 완료되었습니다. 해당 부적이 영구 보존됩니다.');
-        setPaymentModal({ show: false, talismanId: null });
+    const handleRecordPeek = (id) => {
+        const today = new Date().toDateString();
+        setSavedTalismans((prev) =>
+            prev.map((item) => {
+                if (item.id !== id) return item;
+                if (item.lastPeekDate === today) return item;
+                return {
+                    ...item,
+                    peekDays: (item.peekDays || 1) + 1,
+                    lastPeekDate: today,
+                };
+            })
+        );
     };
 
     const handleDelete = (id) => {
-        if (confirm('정말 삭제하시겠습니까?')) {
-            setSavedTalismans(prev => prev.filter(t => t.id !== id));
-        }
+        setSavedTalismans((prev) => prev.filter((t) => t.id !== id));
+        showToast('조용히 비웠습니다.');
     };
 
-    // --- Render ---
     return (
-        <div className="relative">
-            <ParticleBackground />
-
-            {/* Hidden Admin Link for Demo */}
-            <div className="absolute top-0 left-0 p-2 z-50 opacity-50 hover:opacity-100 transition-opacity">
-                <button
-                    onClick={() => navigate('/admin')}
-                    className="bg-red-900/50 text-white text-[10px] px-2 py-1 rounded border border-red-500"
-                >
-                    ADMIN
-                </button>
-            </div>
-
-            {view === 'login' && <LoginScreen onLogin={handleLogin} />}
-
-            {view === 'dashboard' && (
-                <Dashboard
-                    onStartCreate={startCreation}
-                    onGoStorage={() => setView('storage')}
-                    lPoints={lPoints}
-                    isLimitReached={checkDailyLimit()}
-                    streak={parseInt(localStorage.getItem('gaewoon_streak') || '0')}
-                />
-            )}
-
-            {view === 'storage' && (
-                <StorageView
+        <div className="relative min-h-screen bg-hanji-bg">
+            {view === 'hook' && (
+                <HookLanding
+                    onPickSelfTheme={handlePickSelfTheme}
+                    onPickForSomeone={handlePickForSomeone}
+                    onOpenStorage={() => setView('storage')}
+                    onOpenLegal={openLegal}
                     savedTalismans={savedTalismans}
-                    onBack={() => setView('dashboard')}
-                    onDelete={handleDelete}
-                    onMakePermanent={handleMakePermanent}
-                    talismanPrice={dynamicPrice}
+                    incomingGift={incomingGift}
+                    onOpenIncomingGift={handleOpenIncomingGift}
+                    onDismissGift={() => setIncomingGift(null)}
                 />
             )}
 
-            {view === 'input' && (
-                <RitualInput
-                    userData={userData}
-                    setUserData={setUserData}
-                    onSubmit={submitRitual}
-                    onCancel={() => setView('dashboard')}
-                />
-            )}
+            <Suspense fallback={<div className="min-h-screen bg-hanji-bg" />}>
+                {view === 'saju' && (
+                    <SajuInputStep
+                        situationId={selectedSituation}
+                        setSituationId={setSelectedSituation}
+                        isForOther={targetMode === 'other'}
+                        recipientRole={recipientRole}
+                        setRecipientRole={setRecipientRole}
+                        keyword={keyword}
+                        setKeyword={setKeyword}
+                        sajuForm={sajuForm}
+                        setSajuForm={setSajuForm}
+                        onBack={() => setView('hook')}
+                        onSubmit={handleSajuSubmit}
+                    />
+                )}
 
-            {view === 'alchemy' && <AlchemyLoader loadingStage={loadingStage} userData={userData} />}
+                {view === 'charge' && (
+                    <ChargeRitual
+                        situationId={selectedSituation}
+                        sajuProfile={activeSajuProfile}
+                        onComplete={handleChargeComplete}
+                        onCancel={() => setView('saju')}
+                    />
+                )}
 
-            {view === 'result' && <TalismanResult userData={userData} onKeep={handleKeep} />}
+                {view === 'reveal' && activeTalisman && (
+                    <TalismanReveal
+                        talisman={activeTalisman}
+                        isLoggedIn={isLoggedIn}
+                        onRequestOwnership={handleRequestOwnership}
+                        onReroll={() => setView('saju')}
+                        onBackHome={() => setView('hook')}
+                        onStartReplyGift={() => {
+                            setTargetMode('other');
+                            setView('saju');
+                        }}
+                        onShowToast={showToast}
+                    />
+                )}
 
-            {paymentModal.show && (
-                <PaymentCheckout
-                    amount={dynamicPrice}
-                    description="Permanent Talisman Storage"
-                    userId={auth.currentUser?.uid || 'guest'}
-                    onSuccess={onPaymentSuccess}
-                    onClose={() => setPaymentModal({ show: false, talismanId: null })}
-                />
+                {view === 'storage' && (
+                    <StorageView
+                        savedTalismans={savedTalismans}
+                        isLoggedIn={isLoggedIn}
+                        onBack={() => setView('hook')}
+                        onStartNew={() => setView('hook')}
+                        onDelete={handleDelete}
+                        onRecordPeek={handleRecordPeek}
+                        onLogout={handleLogout}
+                        onWithdrawAccount={handleWithdrawAccount}
+                        onOpenLegal={openLegal}
+                    />
+                )}
+
+                {ownershipModal.show && activeTalisman && (
+                    <OwnershipAuthModal
+                        talisman={activeTalisman}
+                        onKakaoLogin={handleKakaoOwnershipLogin}
+                        onOpenLegal={openLegal}
+                        onClose={() => setOwnershipModal({ show: false, imageData: null })}
+                    />
+                )}
+
+                {legalModal.open && (
+                    <LegalModal
+                        open={legalModal.open}
+                        initialTab={legalModal.tab}
+                        onClose={() => setLegalModal((prev) => ({ ...prev, open: false }))}
+                    />
+                )}
+            </Suspense>
+
+            {toast && (
+                <div
+                    role="status"
+                    aria-live="polite"
+                    className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 max-w-[92vw] px-4 py-3 rounded-2xl bg-hanji-ink text-hanji-bg text-xs sm:text-sm font-semibold shadow-hanji-lg animate-slide-up"
+                >
+                    {toast}
+                </div>
             )}
         </div>
     );

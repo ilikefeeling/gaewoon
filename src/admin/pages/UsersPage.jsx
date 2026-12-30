@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { collection, getDocs, orderBy, query } from 'firebase/firestore';
+import { collection, doc, getDocs, orderBy, query, updateDoc } from 'firebase/firestore';
 import { firestore } from '../../firebase';
 import { getActiveWishTree } from '../../utils/luck_logic';
 
@@ -22,16 +22,23 @@ const UsersPage = () => {
                 const q = query(collection(firestore, "users"), orderBy("createdAt", "desc"));
                 const querySnapshot = await getDocs(q);
                 const loadedUsers = [];
-                querySnapshot.forEach((doc) => {
-                    const data = doc.data();
+                querySnapshot.forEach((snapshotDoc) => {
+                    const data = snapshotDoc.data();
+                    const joinedDate = data.createdAt?.toDate
+                        ? data.createdAt.toDate()
+                        : data.createdAt?.seconds
+                            ? new Date(data.createdAt.seconds * 1000)
+                            : data.createdAt
+                                ? new Date(data.createdAt)
+                                : null;
                     loadedUsers.push({
-                        id: doc.id,
+                        id: snapshotDoc.id,
                         name: data.nickname || "Anonymous",
                         email: data.kakaoId ? `kakao:${data.kakaoId}` : "Unknown",
-                        joined: data.createdAt ? new Date(data.createdAt.seconds * 1000).toLocaleDateString() : "-",
-                        talismans: 0, // Placeholder
-                        status: 'Active',
-                        mainGoal: 'wealth' // Default for now
+                        joined: joinedDate && !Number.isNaN(joinedDate.getTime()) ? joinedDate.toLocaleDateString() : "-",
+                        talismans: Number(data.talismanCount || 0),
+                        status: data.status || 'Active',
+                        mainGoal: data.mainGoal || 'wealth'
                     });
                 });
                 setUsers(loadedUsers);
@@ -42,8 +49,16 @@ const UsersPage = () => {
         fetchUsers();
     }, []);
 
-    const handleBan = (id) => {
-        setUsers(users.map(u => u.id === id ? { ...u, status: u.status === 'Banned' ? 'Active' : 'Banned' } : u));
+    const handleBan = async (id) => {
+        const target = users.find((u) => u.id === id);
+        if (!target) return;
+        const nextStatus = target.status === 'Banned' ? 'Active' : 'Banned';
+        setUsers((prev) => prev.map((u) => (u.id === id ? { ...u, status: nextStatus } : u)));
+        try {
+            await updateDoc(doc(firestore, 'users', id), { status: nextStatus });
+        } catch (e) {
+            console.warn('Firestore user status update skipped/failed:', e?.message);
+        }
     };
 
     return (
@@ -53,9 +68,6 @@ const UsersPage = () => {
                     <h2 className="text-3xl font-bold text-white">User Management</h2>
                     <p className="text-gray-400 mt-2">Manage registered users and permissions.</p>
                 </div>
-                <button className="px-4 py-2 bg-indigo-600 rounded-lg hover:bg-indigo-700 text-white text-sm font-bold">
-                    + Add User (Manual)
-                </button>
             </header>
 
             <div className="bg-gray-800 rounded-xl border border-gray-700 overflow-hidden">
@@ -72,7 +84,13 @@ const UsersPage = () => {
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-gray-700">
-                            {users.map(user => {
+                            {users.length === 0 ? (
+                                <tr>
+                                    <td colSpan={6} className="px-6 py-10 text-center text-sm text-gray-400">
+                                        등록된 회원이 아직 없거나 Firestore 권한 설정이 필요합니다.
+                                    </td>
+                                </tr>
+                            ) : users.map(user => {
                                 const goal = WISH_TREE[user.mainGoal] || WISH_TREE.wealth;
                                 return (
                                     <tr key={user.id} className="hover:bg-gray-700/30 transition-colors">

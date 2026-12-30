@@ -1,4 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Favicon">
-  <rect width="64" height="64" rx="14" fill="#B45309"/>
-  <text x="50%" y="54%" dominant-baseline="middle" text-anchor="middle" fill="#FFFFFF" font-family="system-ui, -apple-system, sans-serif" font-size="34" font-weight="700">G</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect width="64" height="64" rx="16" fill="#C85A6B"/>
+  <rect x="6" y="6" width="52" height="52" rx="12" fill="none" stroke="#FFFDFB" stroke-opacity="0.45" stroke-width="2"/>
+  <text x="32" y="42" text-anchor="middle" fill="#FFFDFB" font-family="serif" font-weight="700" font-size="30">印</text>
 </svg>

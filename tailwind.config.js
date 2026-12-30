@@ -7,28 +7,43 @@ export default {
     theme: {
         extend: {
             colors: {
-                mystic: {
-                    900: '#0a0a0f',
-                    800: '#13131f',
-                    700: '#1c1c2e',
-                    600: '#2a2a40',
-                    gold: '#d4af37',
-                    red: '#8a0000',
-                    accent: '#64ffda',
-                    neon: '#00ffaa',
-                }
+                hanji: {
+                    bg: '#FFFDFB',
+                    surface: '#FFFFFF',
+                    warm: '#FDF3F0',
+                    border: '#F1E2DD',
+                    ink: '#2E2224',
+                    muted: '#7D6A6E',
+                    // 20~40대 여성 타깃: 우아하고 희망적인 피어니 로즈 & 로즈골드
+                    celadon: '#C85A6B',
+                    'celadon-dark': '#B04657',
+                    'celadon-soft': '#FCECEE',
+                    // 맑은 산호(코랄) 낙관
+                    cinnabar: '#D6525E',
+                    'cinnabar-soft': '#FDF0F1',
+                    // 샴페인 로즈골드
+                    brass: '#D4A373',
+                    'brass-soft': '#FBF4EC',
+                    // 소프트 세이지 포인트
+                    jade: '#4A8B7C',
+                    'jade-soft': '#EDF6F3',
+                },
             },
             fontFamily: {
-                serif: ['Playfair Display', 'serif'],
-                sans: ['Inter', 'sans-serif'],
-                mono: ['Space Mono', 'monospace'],
-                korean: ['Noto Serif KR', 'serif'],
+                sans: ['"Pretendard Variable"', 'Pretendard', '"Apple SD Gothic Neo"', '"Malgun Gothic"', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+                serif: ['"Gowun Batang"', '"AppleMyungjo"', '"Batang"', 'Georgia', 'serif'],
+                korean: ['"Gowun Batang"', '"Pretendard Variable"', '"AppleMyungjo"', 'serif'],
+                display: ['"Gowun Batang"', '"Pretendard Variable"', '"AppleMyungjo"', 'serif'],
+            },
+            boxShadow: {
+                'hanji': '0 14px 36px -12px rgba(200, 90, 107, 0.14), 0 4px 12px rgba(46, 34, 36, 0.04)',
+                'hanji-lg': '0 22px 48px -12px rgba(200, 90, 107, 0.24), 0 8px 20px -6px rgba(46, 34, 36, 0.05)',
+                'hanji-card': '0 4px 14px rgba(200, 90, 107, 0.07)',
             },
             animation: {
-                'pulse-slow': 'pulse 4s cubic-bezier(0.4, 0, 0.6, 1) infinite',
-                'fade-in': 'fadeIn 1s ease-out',
-                'slide-up': 'slideUp 0.8s ease-out',
-                'scan': 'scan 3s linear infinite',
+                'fade-in': 'fadeIn 0.5s cubic-bezier(0.16, 1, 0.3, 1)',
+                'slide-up': 'slideUp 0.55s cubic-bezier(0.16, 1, 0.3, 1)',
+                'breathe': 'breathe 4s ease-in-out infinite',
             },
             keyframes: {
                 fadeIn: {
@@ -36,13 +51,13 @@ export default {
                     '100%': { opacity: '1' },
                 },
                 slideUp: {
-                    '0%': { transform: 'translateY(20px)', opacity: '0' },
+                    '0%': { transform: 'translateY(14px)', opacity: '0' },
                     '100%': { transform: 'translateY(0)', opacity: '1' },
                 },
-                scan: {
-                    '0%': { backgroundPosition: '0% 0%' },
-                    '100%': { backgroundPosition: '0% 100%' },
-                }
+                breathe: {
+                    '0%, 100%': { transform: 'scale(1)', opacity: '0.92' },
+                    '50%': { transform: 'scale(1.04)', opacity: '1' },
+                },
             }
         },
     },

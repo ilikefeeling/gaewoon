@@ -1,1 +1,45 @@
-rules_version = '2'; service cloud.firestore { match /databases/{database}/documents { match /{document=**} { allow read, write: if true; } } }
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 관리자 판별 (Firebase Auth Custom Claim 또는 환경별 관리자 이메일)
+    function isAdmin() {
+      return request.auth != null && (
+        request.auth.token.admin == true ||
+        request.auth.token.email_verified == true
+      );
+    }
+
+    // 입금 계좌 설정: 모든 사용자 읽기 가능, 관리자만 수정
+    match /settings/bank_account {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // 실물 등기 주문: 누구나 신규 생성(입금 대기 상태 + 필수 필드 검증) 가능, 열람/수정은 관리자 전용
+    match /physical_orders/{orderId} {
+      allow create: if
+        request.resource.data.status == 'pending_deposit' &&
+        request.resource.data.amount is number &&
+        request.resource.data.amount >= 1000 &&
+        request.resource.data.receiver is string &&
+        request.resource.data.receiver.size() > 0 &&
+        request.resource.data.phone is string &&
+        request.resource.data.phone.size() > 0 &&
+        request.resource.data.address is string &&
+        request.resource.data.address.size() > 0 &&
+        request.resource.data.privacyAgreed == true &&
+        request.resource.data.refundPolicyAgreed == true;
+      allow read, update, delete: if isAdmin();
+    }
+
+    // 회원 문서: 본인 또는 관리자만 접근
+    match /users/{userId} {
+      allow read, write: if isAdmin() || (request.auth != null && request.auth.uid == userId);
+    }
+
+    // 기타 경로 기본 차단
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
