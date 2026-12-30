@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Lock, ChevronLeft, ChevronRight, Heart, ShieldCheck, Pause, Play, Volume2, VolumeX, Film, ExternalLink } from 'lucide-react';
 import { SITUATION_CHIPS, getTodayIljin } from '../utils/luck_logic';
+import InstallAppButton from './InstallAppButton';
 
 const HookLanding = ({
     onPickSelfTheme,
@@ -78,14 +79,13 @@ const HookLanding = ({
     const goNext = () => setActiveIdx((prev) => (prev + 1) % total);
     const goPrev = () => setActiveIdx((prev) => (prev - 1 + total) % total);
 
-    // 4.2초 간격 느리고 고요한 자동 순환 (터치·호버·저모션 시 즉시 정지)
+    // 3.8초 간격 고요한 자동 순환 (모바일 터치·포커스 고착 버그 방지: 데스크톱 마우스 호버와 수동 일시정지만 정지)
     useEffect(() => {
-        const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        if (reduced || isPaused || manualPaused) return undefined;
+        if (isPaused || manualPaused) return undefined;
 
         const timer = setInterval(() => {
             setActiveIdx((prev) => (prev + 1) % total);
-        }, 4200);
+        }, 3800);
         return () => clearInterval(timer);
     }, [isPaused, manualPaused, total]);
 
@@ -205,14 +205,15 @@ const HookLanding = ({
 
                 {/* 단일 공간 3D 커버플로우 회전 스테이지 */}
                 <section
-                    aria-label="비밀 봉인 부적 회전 스테이지"
+                    aria-label="비밀 간직 회전 스테이지"
                     className="relative flex flex-col items-center space-y-6"
-                    onMouseEnter={() => setIsPaused(true)}
-                    onMouseLeave={() => setIsPaused(false)}
-                    onFocus={() => setIsPaused(true)}
-                    onBlur={() => setIsPaused(false)}
+                    onPointerEnter={(e) => {
+                        if (e.pointerType === 'mouse') setIsPaused(true);
+                    }}
+                    onPointerLeave={(e) => {
+                        if (e.pointerType === 'mouse') setIsPaused(false);
+                    }}
                     onTouchStart={(e) => {
-                        setIsPaused(true);
                         touchStartX.current = e.touches[0].clientX;
                     }}
                     onTouchEnd={(e) => {
@@ -222,7 +223,9 @@ const HookLanding = ({
                             else if (dx < -40) goNext();
                         }
                         touchStartX.current = null;
-                        setIsPaused(false);
+                    }}
+                    onTouchCancel={() => {
+                        touchStartX.current = null;
                     }}
                     onKeyDown={(e) => {
                         if (e.key === 'ArrowLeft') goPrev();
@@ -389,6 +392,11 @@ const HookLanding = ({
                             {manualPaused ? <Play className="w-3.5 h-3.5" aria-hidden="true" /> : <Pause className="w-3.5 h-3.5" aria-hidden="true" />}
                         </button>
                     </div>
+
+                    {/* 앱으로 저장하기 (홈 화면 추가 · PWA) */}
+                    <div className="pt-1 flex justify-center">
+                        <InstallAppButton />
+                    </div>
                 </section>
 
                 {/* 15초 브랜드 릴스 섹션 (여백을 해치지 않는 세로형 시네마 플레이어) */}
@@ -441,7 +449,7 @@ const HookLanding = ({
                         href="https://www.instagram.com/ilike22333/"
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/85 border border-hanji-border text-xs font-semibold text-hanji-muted hover:text-hanji-celadon hover:border-hanji-celadon/40 transition-colors shadow-hanji-card"
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white/85 border border-hanji-border text-xs font-semibold text-hanji-muted hover:text-hanji-celadon hover:border-hanji-celadon/40 transition-colors shadow-hanji-card"
                     >
                         <span>Instagram @ilike22333 릴스 보기</span>
                         <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
