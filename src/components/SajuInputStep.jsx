@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowLeft, ShieldCheck, Sun, ChevronRight } from 'lucide-react';
+import { ArrowLeft, ShieldCheck, Sun, ChevronRight, Lock } from 'lucide-react';
 import IljinLimitModal from './IljinLimitModal';
 import {
     SITUATION_CHIPS,
