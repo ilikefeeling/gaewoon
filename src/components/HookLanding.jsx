@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Lock, ChevronLeft, ChevronRight, Heart, ShieldCheck, Pause, Play } from 'lucide-react';
+import { Lock, ChevronLeft, ChevronRight, Heart, ShieldCheck, Pause, Play, Volume2, VolumeX, Film, ExternalLink } from 'lucide-react';
 import { SITUATION_CHIPS, getTodayIljin } from '../utils/luck_logic';
 
 const HookLanding = ({
@@ -52,7 +52,27 @@ const HookLanding = ({
     const [activeIdx, setActiveIdx] = useState(0);
     const [isPaused, setIsPaused] = useState(false);
     const [manualPaused, setManualPaused] = useState(false);
+    const [isReelMuted, setIsReelMuted] = useState(true);
     const touchStartX = useRef(null);
+    const reelSectionRef = useRef(null);
+    const reelVideoRef = useRef(null);
+
+    const toggleReelMute = () => {
+        setIsReelMuted((prev) => {
+            const next = !prev;
+            if (reelVideoRef.current) {
+                reelVideoRef.current.muted = next;
+                if (!next && reelVideoRef.current.paused) {
+                    reelVideoRef.current.play().catch(() => {});
+                }
+            }
+            return next;
+        });
+    };
+
+    const scrollToReel = () => {
+        reelSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    };
 
     const total = cards.length;
     const goNext = () => setActiveIdx((prev) => (prev + 1) % total);
@@ -109,17 +129,27 @@ const HookLanding = ({
                     </div>
                 </div>
 
-                <button
-                    type="button"
-                    onClick={onOpenStorage}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-hanji-surface border border-hanji-border text-xs font-semibold text-hanji-ink hover:border-hanji-celadon hover:text-hanji-celadon transition-colors shadow-hanji-card"
-                >
-                    <Lock className="w-3.5 h-3.5 text-hanji-celadon" aria-hidden="true" />
-                    <span>비밀 보관함</span>
-                    <span className="px-1.5 py-0.5 rounded-full bg-hanji-celadon-soft text-hanji-celadon text-[11px] font-bold tabular-nums">
-                        {savedTalismans.length}
-                    </span>
-                </button>
+                <div className="flex items-center gap-2">
+                    <button
+                        type="button"
+                        onClick={scrollToReel}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-hanji-celadon-soft/80 border border-hanji-celadon/25 text-xs font-bold text-hanji-celadon hover:bg-hanji-celadon hover:text-white transition-colors"
+                    >
+                        <Film className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>15초 릴스</span>
+                    </button>
+                    <button
+                        type="button"
+                        onClick={onOpenStorage}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-hanji-surface border border-hanji-border text-xs font-semibold text-hanji-ink hover:border-hanji-celadon hover:text-hanji-celadon transition-colors shadow-hanji-card"
+                    >
+                        <Lock className="w-3.5 h-3.5 text-hanji-celadon" aria-hidden="true" />
+                        <span>비밀 보관함</span>
+                        <span className="px-1.5 py-0.5 rounded-full bg-hanji-celadon-soft text-hanji-celadon text-[11px] font-bold tabular-nums">
+                            {savedTalismans.length}
+                        </span>
+                    </button>
+                </div>
             </header>
 
             <main className="max-w-5xl w-full mx-auto flex-1 flex flex-col justify-center py-4 sm:py-8 space-y-6 sm:space-y-8">
@@ -359,6 +389,63 @@ const HookLanding = ({
                             {manualPaused ? <Play className="w-3.5 h-3.5" aria-hidden="true" /> : <Pause className="w-3.5 h-3.5" aria-hidden="true" />}
                         </button>
                     </div>
+                </section>
+
+                {/* 15초 브랜드 릴스 섹션 (여백을 해치지 않는 세로형 시네마 플레이어) */}
+                <section
+                    id="brand-reel"
+                    ref={reelSectionRef}
+                    aria-label="더 덕 15초 브랜드 릴스"
+                    className="pt-4 pb-2 flex flex-col items-center space-y-3"
+                >
+                    <div className="inline-flex items-center gap-1.5 text-[11px] font-bold tracking-wide text-hanji-celadon">
+                        <Film className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>THE 德 · 15초 브랜드 릴스</span>
+                    </div>
+
+                    <div className="relative w-[248px] sm:w-[276px] aspect-[9/16] rounded-[28px] overflow-hidden border-2 border-hanji-celadon/30 shadow-hanji-lg bg-[#130C0F]">
+                        <video
+                            ref={reelVideoRef}
+                            src="/thethek-trailer.mp4"
+                            poster="/thethek-trailer-poster.jpg"
+                            autoPlay
+                            muted={isReelMuted}
+                            loop
+                            playsInline
+                            preload="metadata"
+                            onClick={toggleReelMute}
+                            className="w-full h-full object-cover cursor-pointer"
+                        />
+                        <button
+                            type="button"
+                            onClick={toggleReelMute}
+                            aria-label={isReelMuted ? '릴스 소리 켜기' : '릴스 음소거'}
+                            aria-pressed={!isReelMuted}
+                            className="absolute bottom-3.5 right-3.5 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-black/55 hover:bg-black/75 backdrop-blur-sm text-white text-[11px] font-semibold transition-colors"
+                        >
+                            {isReelMuted ? (
+                                <>
+                                    <VolumeX className="w-3.5 h-3.5" aria-hidden="true" />
+                                    <span>소리 켜기</span>
+                                </>
+                            ) : (
+                                <>
+                                    <Volume2 className="w-3.5 h-3.5" aria-hidden="true" />
+                                    <span>BGM 재생 중</span>
+                                </>
+                            )}
+                        </button>
+                    </div>
+
+                    <a
+                        href="https://www.instagram.com/ilike22333/"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/85 border border-hanji-border text-xs font-semibold text-hanji-muted hover:text-hanji-celadon hover:border-hanji-celadon/40 transition-colors shadow-hanji-card"
+                    >
+                        <span>Instagram @ilike22333 릴스 보기</span>
+                        <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+                    </a>
                 </section>
 
                 {/* 하단 1줄 안심 문구 + 초미니 법적 고지 링크 */}
