@@ -114,7 +114,7 @@ export const InstallAppButton = ({ className = '' }) => {
                                 className="w-12 h-12 rounded-2xl shadow-hanji-card shrink-0"
                             />
                             <div>
-                                <div className="text-[11px] font-bold text-hanji-celadon">더 덕 · The 德</div>
+                                <div className="text-[11px] font-bold text-hanji-celadon">THE 덕 · The 德</div>
                                 <h3 id="install-guide-title" className="font-serif text-lg font-bold text-hanji-ink leading-snug">
                                     홈 화면에 앱으로 저장하기
                                 </h3>
@@ -145,7 +145,7 @@ export const InstallAppButton = ({ className = '' }) => {
                                 </li>
                                 <li className="flex items-start gap-2.5">
                                     <CheckCircle2 className="w-4 h-4 text-hanji-celadon shrink-0 mt-0.5" aria-hidden="true" />
-                                    <span>우측 상단 <strong>‘추가’</strong>를 누르면 아이폰 홈 화면에 <strong>더 덕(德)</strong> 앱 아이콘이 생성됩니다.</span>
+                                    <span>우측 상단 <strong>‘추가’</strong>를 누르면 아이폰 홈 화면에 <strong>THE 덕(德)</strong> 앱 아이콘이 생성됩니다.</span>
                                 </li>
                             </ol>
                         ) : (
@@ -176,3 +176,4 @@ export const InstallAppButton = ({ className = '' }) => {
 };
 
 export default InstallAppButton;
+

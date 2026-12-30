@@ -129,8 +129,8 @@ const HookLanding = ({
                         height={32}
                         className="w-8 h-8 rounded-lg shadow-hanji-card shrink-0"
                     />
-                    <div className="flex items-baseline gap-1.5">
-                        <span className="font-serif font-bold text-lg tracking-tight text-hanji-ink">더 덕</span>
+                    <div className="flex items-baseline gap-1.5 whitespace-nowrap">
+                        <span className="font-serif font-bold text-lg tracking-tight text-hanji-ink">THE 덕</span>
                         <span className="font-serif text-xs font-bold text-hanji-celadon">The 德</span>
                         <span className="text-[11px] font-medium tracking-wide text-hanji-muted hidden sm:inline">· Thethek</span>
                     </div>
@@ -393,7 +393,7 @@ const HookLanding = ({
                 <section
                     id="brand-reel"
                     ref={reelSectionRef}
-                    aria-label="더 덕 15초 브랜드 릴스"
+                    aria-label="THE 덕 15초 브랜드 릴스"
                     className="pt-4 pb-2 flex flex-col items-center space-y-3"
                 >
                     <div className="inline-flex items-center gap-1.5 text-[11px] font-bold tracking-wide text-hanji-celadon">

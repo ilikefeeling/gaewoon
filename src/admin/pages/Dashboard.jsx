@@ -73,7 +73,7 @@ const AdminDashboard = () => {
         <div className="space-y-6 max-w-6xl">
             <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
-                    <h2 className="text-2xl sm:text-3xl font-extrabold text-white">더 덕 (Thethek) 운영 대시보드</h2>
+                    <h2 className="text-2xl sm:text-3xl font-extrabold text-white">THE 덕 (Thethek) 운영 대시보드</h2>
                     <p className="text-sm text-gray-400 mt-1">실물 부적 밀봉 등기(₩50,000 무통장) 실시간 운영 현황</p>
                 </div>
                 <Link

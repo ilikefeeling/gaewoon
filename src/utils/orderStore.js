@@ -11,7 +11,7 @@ const BANK_CONFIG_KEY = 'gaewoon_bank_config_v1';
 export const DEFAULT_BANK_CONFIG = {
     bankName: import.meta.env.VITE_BANK_NAME || '',
     accountNumber: import.meta.env.VITE_BANK_ACCOUNT || '',
-    accountHolder: import.meta.env.VITE_BANK_HOLDER || '더 덕 (Thethek)',
+    accountHolder: import.meta.env.VITE_BANK_HOLDER || 'THE 덕 (Thethek)',
     price: 50000,
 };
 
@@ -46,7 +46,7 @@ export const saveBankConfig = async (config) => {
     const clean = {
         bankName: (config.bankName || '').trim(),
         accountNumber: (config.accountNumber || '').trim(),
-        accountHolder: (config.accountHolder || '더 덕 (Thethek)').trim(),
+        accountHolder: (config.accountHolder || 'THE 덕 (Thethek)').trim(),
         price: Number(config.price) || 50000,
         updatedAt: new Date().toISOString(),
     };

@@ -219,10 +219,10 @@ export const TalismanReveal = ({
             vow: talisman.keyword || '',
         });
         const url = `${window.location.origin}/?${params.toString()}`;
-        const shareText = `[더 덕 · Thethek] ${talisman.recipientName ? `${talisman.recipientName} 님을 위해` : '당신을 위해'} 조용히 간직한 마음이 도착했습니다.\n남에게 보이지 않게 혼자 꾹 눌러 확인해 보세요.\n${url}`;
+        const shareText = `[THE 덕 · Thethek] ${talisman.recipientName ? `${talisman.recipientName} 님을 위해` : '당신을 위해'} 조용히 간직한 마음이 도착했습니다.\n남에게 보이지 않게 혼자 꾹 눌러 확인해 보세요.\n${url}`;
         try {
             if (navigator.share) {
-                await navigator.share({ title: '더 덕 (Thethek) — 비밀 간직 선물', text: shareText, url });
+                await navigator.share({ title: 'THE 덕 (Thethek) — 비밀 간직 선물', text: shareText, url });
             } else if (navigator.clipboard) {
                 await navigator.clipboard.writeText(shareText);
                 if (onShowToast) onShowToast('비밀 선물 링크가 복사되었습니다. 카톡으로 조용히 전해 보세요.');

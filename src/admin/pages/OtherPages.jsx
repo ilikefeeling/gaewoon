@@ -127,7 +127,7 @@ export const PaymentsPage = () => {
                             type="text"
                             value={bankForm.accountHolder}
                             onChange={(e) => setBankForm((p) => ({ ...p, accountHolder: e.target.value }))}
-                            placeholder="예: 더 덕 (Thethek)"
+                            placeholder="예: THE 덕 (Thethek)"
                             className="w-full px-3.5 py-2.5 rounded-xl bg-[#11141B] border border-gray-700 text-sm text-white focus:border-rose-400 outline-none"
                         />
                     </div>
