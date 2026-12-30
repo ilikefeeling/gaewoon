@@ -371,15 +371,15 @@ export const TalismanReveal = ({
                                     </div>
                                     {talisman.designCode && (
                                         <div className="text-[11px] font-semibold text-hanji-muted tabular-nums">
-                                            576,000가지 사주·절기 조합 중 <strong className="text-hanji-ink">{talisman.designCode.label}</strong> ·{' '}
-                                            {talisman.solarTerm ? `${talisman.solarTerm.kr}(${talisman.solarTerm.hanja}) 절기 한정 1장` : '절기 한정 1장'}
+                                            144만 가지 사주·일진 조합 중 <strong className="text-hanji-ink">{talisman.designCode.label}</strong> ·{' '}
+                                            {talisman.issuedIljin ? `오늘 ${talisman.issuedIljin.nameKr}(${talisman.issuedIljin.hanja}) 한정 1장` : '오늘 일진 한정 1장'}
                                         </div>
                                     )}
                                     <p className="text-xs font-medium text-hanji-ink leading-relaxed">
                                         {talisman.sajuProfile.missingAdvice}
-                                        {talisman.solarTerm && (
-                                            <span className="block text-[11px] text-hanji-muted mt-1">
-                                                다음 절기 {talisman.solarTerm.nextKr}({talisman.solarTerm.nextDateLabel})에 새로운 기운의 부적이 열립니다.
+                                        {talisman.nextIljin && (
+                                            <span className="block text-[11px] text-hanji-celadon font-semibold mt-1">
+                                                내일 새 일진 {talisman.nextIljin.nameKr}({talisman.nextIljin.hanja} · 00:00)에 새로운 기운의 부적이 열립니다.
                                             </span>
                                         )}
                                     </p>

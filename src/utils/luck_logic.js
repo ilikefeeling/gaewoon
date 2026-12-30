@@ -449,60 +449,66 @@ export const getCurrentSolarTerm = (date = new Date()) => {
     };
 };
 
-// 576,000종 고유 도안 모수: 5(주제) × 5(보완오행) × 60(일주) × 4(출생 계절) × 2(성별) × 2(본인/선물) × 24(절기)
-export const TOTAL_DESIGN_POOL = 576000;
+// 1,440,000종 고유 도안 모수: 5(주제) × 5(보완오행) × 60(사주 일주) × 4(출생 계절) × 2(성별) × 2(본인/선물) × 60(오늘 일진)
+export const TOTAL_DESIGN_POOL = 1440000;
 
 const ELEMENT_ORDER = ['wood', 'fire', 'earth', 'metal', 'water'];
 const SEASON_ORDER = ['spring', 'summer', 'autumn', 'winter'];
 
-export const computeDesignCode = ({ situationId = 'ward', sajuProfile = null, isForOther = false, solarTerm = null } = {}) => {
-    const term = solarTerm || getCurrentSolarTerm();
+export const getTomorrowIljin = (date = new Date()) => {
+    const tomorrow = new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1);
+    return getTodayIljin(tomorrow);
+};
+
+export const computeDesignCode = ({ situationId = 'ward', sajuProfile = null, isForOther = false, iljin = null } = {}) => {
+    const todayIljin = iljin || getTodayIljin();
     const themeIdx = Math.max(0, SITUATION_CHIPS.findIndex((c) => c.id === situationId));
     const elemIdx = Math.max(0, ELEMENT_ORDER.indexOf(sajuProfile?.missingKey || 'wood'));
     const pillarIdx = typeof sajuProfile?.dayPillarIdx === 'number' ? sajuProfile.dayPillarIdx % 60 : 0;
     const seasonIdx = Math.max(0, SEASON_ORDER.indexOf(sajuProfile?.seasonKey || 'spring'));
     const genderIdx = sajuProfile?.gender === 'male' ? 1 : 0;
     const modeIdx = isForOther ? 1 : 0;
-    const termIdx = typeof term?.idx === 'number' ? term.idx % 24 : 0;
+    const iljinIdx = typeof todayIljin?.cycleIdx === 'number' ? todayIljin.cycleIdx % 60 : 0;
 
-    // 0 .. 575,999 -> 1 .. 576,000
+    // 0 .. 1,439,999 -> 1 .. 1,440,000
     const raw =
-        (((((themeIdx * 5 + elemIdx) * 60 + pillarIdx) * 4 + seasonIdx) * 2 + genderIdx) * 2 + modeIdx) * 24 + termIdx;
+        (((((themeIdx * 5 + elemIdx) * 60 + pillarIdx) * 4 + seasonIdx) * 2 + genderIdx) * 2 + modeIdx) * 60 + iljinIdx;
     const number = (raw % TOTAL_DESIGN_POOL) + 1;
-    const padded = String(number).padStart(6, '0');
+    const padded = String(number).padStart(7, '0');
     return {
         number,
         total: TOTAL_DESIGN_POOL,
         label: `No.${padded}`,
-        fullLabel: `No.${padded} / 576,000`,
-        solarTerm: term,
+        fullLabel: `No.${padded} / 1,440,000`,
+        iljin: todayIljin,
     };
 };
 
-// 절기(24절기) 단위 중복 발행 완전 차단용 고유 지문
-export const buildTalismanFingerprint = ({ situationId = 'ward', sajuForm = null, targetMode = 'self', solarTerm = null } = {}) => {
+// 일진(하루 1장) 단위 중복 발행 완전 차단용 고유 지문
+export const buildTalismanFingerprint = ({ situationId = 'ward', sajuForm = null, targetMode = 'self', iljin = null } = {}) => {
     if (!sajuForm) return '';
-    const term = solarTerm || getCurrentSolarTerm();
+    const todayIljin = iljin || getTodayIljin();
     const normName = (sajuForm.name || '').trim().replace(/\s+/g, '').toLowerCase();
     const y = Number(sajuForm.birthYear) || 1993;
     const m = Number(sajuForm.birthMonth) || 1;
     const d = Number(sajuForm.birthDay) || 1;
     const g = sajuForm.gender === 'male' ? 'male' : 'female';
     const h = sajuForm.birthHourId || 'unknown';
-    return `${situationId}|${targetMode}|${normName}|${g}|${y}-${m}-${d}|${h}|${term.key}`;
+    return `${situationId}|${targetMode}|${normName}|${g}|${y}-${m}-${d}|${h}|${todayIljin.dateLabel}`;
 };
 
 // 동일 지문에 대해 일관된 확정 고유 시리얼 번호 생성 (비로그인 반복 클릭 시 번호 튐 방지)
 export const generateDeterministicSerial = (fingerprint = '', date = new Date()) => {
-    const term = getCurrentSolarTerm(date);
     const yy = String(date.getFullYear()).slice(-2);
+    const mm = String(date.getMonth() + 1).padStart(2, '0');
+    const dd = String(date.getDate()).padStart(2, '0');
     let h = 2166136261;
     for (let i = 0; i < fingerprint.length; i++) {
         h ^= fingerprint.charCodeAt(i);
         h = Math.imul(h, 16777619);
     }
     const code = String((Math.abs(h) % 9000) + 1000);
-    return `THE-${yy}T${String(term.idx + 1).padStart(2, '0')}-${code}`;
+    return `THE-${yy}${mm}${dd}-${code}`;
 };
 
 export const getTodayIljin = (date = new Date()) => {
@@ -521,6 +527,7 @@ export const getTodayIljin = (date = new Date()) => {
         dateLabel: `${yyyy}.${mm}.${dd}`,
         nameKr: `${stem.kr}${branch.kr}일`,
         hanja: `${stem.hanja}${branch.hanja}`,
+        cycleIdx: (((diffDays + 10) % 60) + 60) % 60,
         element: stem.element,
         aura: stem.aura,
         seed: `${yyyy}${mm}${dd}-${stemIdx}-${branchIdx}`,

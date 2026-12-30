@@ -7,7 +7,8 @@ import {
     calculateSajuProfile,
     buildTalismanFingerprint,
     computeDesignCode,
-    getCurrentSolarTerm,
+    getTodayIljin,
+    getTomorrowIljin,
 } from '../utils/luck_logic';
 
 const getDaysInMonth = (year, month) => new Date(Number(year) || 1993, Number(month) || 1, 0).getDate();
@@ -36,14 +37,15 @@ const SajuInputStep = ({
     const days = useMemo(() => Array.from({ length: maxDay }, (_, i) => i + 1), [maxDay]);
 
     const safeDay = Math.min(Number(sajuForm.birthDay) || 1, maxDay);
-    const solarTerm = useMemo(() => getCurrentSolarTerm(), []);
+    const todayIljin = useMemo(() => getTodayIljin(), []);
+    const tomorrowIljin = useMemo(() => getTomorrowIljin(), []);
     const liveSaju = useMemo(
         () => calculateSajuProfile({ ...sajuForm, birthDay: safeDay }),
         [sajuForm, safeDay]
     );
     const liveDesignCode = useMemo(
-        () => computeDesignCode({ situationId, sajuProfile: liveSaju, isForOther, solarTerm }),
-        [situationId, liveSaju, isForOther, solarTerm]
+        () => computeDesignCode({ situationId, sajuProfile: liveSaju, isForOther, iljin: todayIljin }),
+        [situationId, liveSaju, isForOther, todayIljin]
     );
     const existingDuplicate = useMemo(() => {
         if (!sajuForm.name.trim()) return null;
@@ -51,10 +53,10 @@ const SajuInputStep = ({
             situationId,
             sajuForm: { ...sajuForm, birthDay: safeDay },
             targetMode: isForOther ? 'other' : 'self',
-            solarTerm,
+            iljin: todayIljin,
         });
         return savedTalismans.find((item) => item.fingerprint && item.fingerprint === fp) || null;
-    }, [situationId, sajuForm, safeDay, isForOther, savedTalismans, solarTerm]);
+    }, [situationId, sajuForm, safeDay, isForOther, savedTalismans, todayIljin]);
 
     const handleSelectRecipient = (roleId) => {
         setRecipientRole(roleId);
@@ -278,29 +280,33 @@ const SajuInputStep = ({
                         />
                     </div>
 
-                    {/* 실시간 만세력 + 24절기 576,000종 고유 도안 코드 프리뷰 */}
+                    {/* 실시간 만세력 + 일진(하루 1장 · 144만 종) 고유 도안 코드 프리뷰 */}
                     <div className="rounded-2xl bg-hanji-warm/70 border border-hanji-border p-3.5 space-y-1">
                         <div className="flex items-center justify-between text-xs font-bold">
-                            <span className="text-hanji-celadon">만세력 · {solarTerm.kr}({solarTerm.hanja}) 절기 판독</span>
+                            <span className="text-hanji-celadon">만세력 · 오늘 {todayIljin.nameKr}({todayIljin.hanja}) 판독</span>
                             <span className="text-hanji-ink tabular-nums">
                                 {liveSaju.dayPillarKr}({liveSaju.dayPillarHanja}) · {liveSaju.seasonLabel}
                             </span>
                         </div>
                         <p className="text-xs text-hanji-muted leading-relaxed">
                             보완 오행 <strong className="text-hanji-ink">{liveSaju.missingElement}</strong> ({liveSaju.missingMeaning}) ·{' '}
-                            <strong className="text-hanji-celadon tabular-nums">576,000종 중 {liveDesignCode.label}</strong> 고유 도안
+                            <strong className="text-hanji-celadon tabular-nums">144만 종 중 {liveDesignCode.label}</strong> 고유 도안
                         </p>
                     </div>
 
-                    {/* 2안 + 24절기 주기: 같은 절기 내 중복 발행 완전 차단, 다음 절기에 새 부적 개방 */}
+                    {/* 2안 + 일진 주기: 같은 날 중복 발행 완전 차단, 내일 새 일진(00:00) 재방문 유도 고지 */}
                     {existingDuplicate ? (
                         <div className="space-y-2.5 pt-1">
-                            <div className="p-3.5 rounded-2xl bg-hanji-celadon-soft/80 border border-hanji-celadon/30 text-xs space-y-1" role="alert">
+                            <div className="p-3.5 rounded-2xl bg-hanji-celadon-soft/80 border border-hanji-celadon/30 text-xs space-y-1.5" role="alert">
                                 <p className="font-bold text-hanji-celadon">
-                                    이번 {solarTerm.kr}({solarTerm.hanja}) 절기에 이미 간직 중인 고유 부적입니다 ({existingDuplicate.serial})
+                                    오늘 {todayIljin.nameKr}({todayIljin.hanja})에 이미 간직 중인 고유 부적입니다 ({existingDuplicate.serial})
                                 </p>
-                                <p className="text-hanji-ink/85 leading-relaxed">
-                                    같은 절기 내 동일 부적은 1장만 발행됩니다. 다음 절기 <strong>{solarTerm.nextKr}({solarTerm.nextDateLabel})</strong>에 새 기운의 부적이 열립니다.
+                                <p className="text-hanji-ink/90 leading-relaxed">
+                                    같은 일진(하루) 내 동일 부적은 1장만 발행됩니다.<br />
+                                    <strong>내일 새 일진 {tomorrowIljin.nameKr}({tomorrowIljin.hanja} · 00:00)</strong>에 새로운 기운의 부적을 발행해 보세요.
+                                </p>
+                                <p className="text-[11px] text-hanji-muted">
+                                    오늘은 다른 주제(풍요·인연·성취·여행)나 소중한 분의 부적을 바로 만드실 수 있습니다.
                                 </p>
                             </div>
                             <button

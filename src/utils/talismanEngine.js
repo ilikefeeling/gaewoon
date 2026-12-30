@@ -1,7 +1,7 @@
 // 개운당 — 희망의 여명(黎明) 도안 엔진 (1080×1620 고해상도 2:3 엽서 비율)
 // 떠오르는 아침 해와 서운(瑞雲), 만개하는 황금 모란, 일월오봉 상승, 봄빛 매화 + 맑은 홍옥 낙관
 
-import { SITUATION_CHIPS, getTodayIljin, computeDesignCode, getCurrentSolarTerm } from './luck_logic';
+import { SITUATION_CHIPS, getTodayIljin, computeDesignCode } from './luck_logic';
 
 // 보완 오행(5)별 기운 포인트 컬러
 const ELEMENT_AURA_COLOR = {
@@ -12,8 +12,8 @@ const ELEMENT_AURA_COLOR = {
     water: '#3B73A8',
 };
 
-// 576,000종 파라메트릭 보조 레이어: 10천간 배경 결 + 12지지 4모서리 문양 + 4계절 장식 + 24절기 천체 궤도
-const drawParametricSajuLayers = (ctx, W, H, sajuProfile, elemColor, accent, isForOther, solarTerm) => {
+// 144만 종 파라메트릭 보조 레이어: 10천간 빛결 + 12지지 4모서리 문양 + 4계절 장식 + 60갑자 일진 궤도
+const drawParametricSajuLayers = (ctx, W, H, sajuProfile, elemColor, accent, isForOther, iljin) => {
     const stemIdx = typeof sajuProfile?.dayStemIdx === 'number' ? sajuProfile.dayStemIdx : 0;
     const branchIdx = typeof sajuProfile?.dayBranchIdx === 'number' ? sajuProfile.dayBranchIdx : 0;
     const seasonKey = sajuProfile?.seasonKey || 'spring';
@@ -56,7 +56,7 @@ const drawParametricSajuLayers = (ctx, W, H, sajuProfile, elemColor, accent, isF
         ctx.lineTo(Math.cos(ang) * (350 + (i % 2) * 38), Math.sin(ang) * (350 + (i % 2) * 38));
         ctx.stroke();
     }
-    // 오행 오라 링 + 24절기 천체 궤도 마커 (현재 절기 위치 황금 점 강조)
+    // 오행 오라 링 + 60갑자 일진 천체 궤도 마커 (오늘 일진 위치 황금 점 강조)
     const auraR = 336 + (stemIdx % 3) * 14;
     ctx.strokeStyle = `${elemColor}55`;
     ctx.lineWidth = 3.5;
@@ -64,20 +64,22 @@ const drawParametricSajuLayers = (ctx, W, H, sajuProfile, elemColor, accent, isF
     ctx.arc(0, 0, auraR, 0, Math.PI * 2);
     ctx.stroke();
 
-    const activeTermIdx = typeof solarTerm?.idx === 'number' ? solarTerm.idx : 0;
-    for (let i = 0; i < 24; i++) {
-        const ang = -Math.PI / 2 + (Math.PI * 2 * i) / 24;
+    const activeIljinIdx = typeof iljin?.cycleIdx === 'number' ? iljin.cycleIdx % 60 : 0;
+    for (let i = 0; i < 60; i++) {
+        const ang = -Math.PI / 2 + (Math.PI * 2 * i) / 60;
         const tx = Math.cos(ang) * auraR;
         const ty = Math.sin(ang) * auraR;
-        const isCurrent = i === activeTermIdx;
-        ctx.fillStyle = isCurrent ? '#FFFDF8' : `${elemColor}66`;
-        ctx.beginPath();
-        ctx.arc(tx, ty, isCurrent ? 8 : 3.2, 0, Math.PI * 2);
-        ctx.fill();
-        if (isCurrent) {
-            ctx.strokeStyle = accent;
-            ctx.lineWidth = 3;
-            ctx.stroke();
+        const isCurrent = i === activeIljinIdx;
+        if (isCurrent || i % 5 === 0) {
+            ctx.fillStyle = isCurrent ? '#FFFDF8' : `${elemColor}66`;
+            ctx.beginPath();
+            ctx.arc(tx, ty, isCurrent ? 9 : 3.2, 0, Math.PI * 2);
+            ctx.fill();
+            if (isCurrent) {
+                ctx.strokeStyle = accent;
+                ctx.lineWidth = 3.5;
+                ctx.stroke();
+            }
         }
     }
     ctx.restore();
@@ -467,12 +469,11 @@ export const renderTalismanToCanvas = (canvas, options = {}) => {
     } = options;
 
     const chip = SITUATION_CHIPS.find((c) => c.id === situationId) || SITUATION_CHIPS[0];
-    const iljin = getTodayIljin();
-    const solarTerm = designCode?.solarTerm || getCurrentSolarTerm();
-    const seedNum = hashString(`${situationId}:${keyword}:${sajuProfile?.birthLabel || ''}:${solarTerm.key}:${serial}`);
+    const iljin = designCode?.iljin || getTodayIljin();
+    const seedNum = hashString(`${situationId}:${keyword}:${sajuProfile?.birthLabel || ''}:${iljin.seed}:${serial}`);
     const p = chip.palette;
     const elemColor = ELEMENT_AURA_COLOR[sajuProfile?.missingKey] || p.accent;
-    const resolvedDesign = designCode || computeDesignCode({ situationId, sajuProfile, isForOther, solarTerm });
+    const resolvedDesign = designCode || computeDesignCode({ situationId, sajuProfile, isForOther, iljin });
 
     const W = 1080;
     const H = 1620;
@@ -488,16 +489,16 @@ export const renderTalismanToCanvas = (canvas, options = {}) => {
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, W, H);
 
-    // Layer 1: 576,000종 사주·24절기 변수 고유 도안 레이어
-    drawParametricSajuLayers(ctx, W, H, sajuProfile, elemColor, p.accent, isForOther, solarTerm);
+    // Layer 1: 144만 종 사주·일진 변수 고유 도안 레이어
+    drawParametricSajuLayers(ctx, W, H, sajuProfile, elemColor, p.accent, isForOther, iljin);
 
-    // 상단 메타: 실제 사주 일주 · 현재 24절기 · 보완 오행
+    // 상단 메타: 실제 사주 일주 · 오늘 60갑자 일진 · 보완 오행
     ctx.fillStyle = p.ink;
     ctx.font = '700 26px "Gowun Batang", serif';
     ctx.textAlign = 'center';
     const topMetaText = sajuProfile
-        ? `${sajuProfile.dayPillarKr}(${sajuProfile.dayPillarHanja}) · ${solarTerm.kr}(${solarTerm.hanja}) · ${sajuProfile.missingElement} 보완`
-        : `${iljin.dateLabel} · ${solarTerm.kr}(${solarTerm.hanja}) · ${iljin.nameKr}(${iljin.hanja})`;
+        ? `${sajuProfile.dayPillarKr}(${sajuProfile.dayPillarHanja}) · ${iljin.nameKr}(${iljin.hanja}) · ${sajuProfile.missingElement} 보완`
+        : `${iljin.dateLabel} · ${iljin.nameKr}(${iljin.hanja}) · ${iljin.element}`;
     ctx.fillText(topMetaText, W / 2, 162);
 
     // 메인 타이틀 (성명 또는 소중한 사람 이름 각인)
@@ -556,7 +557,7 @@ export const renderTalismanToCanvas = (canvas, options = {}) => {
 
     ctx.fillStyle = 'rgba(255, 253, 248, 0.86)';
     ctx.font = '600 22px "Pretendard Variable", sans-serif';
-    ctx.fillText(`THE 덕 · ${resolvedDesign.label}/576,000 · ${serial}`, 120, 1466);
+    ctx.fillText(`THE 덕 · ${resolvedDesign.label}/144만 · ${serial}`, 120, 1466);
 
     drawCinnabarSeal(ctx, sajuProfile?.name || recipientName || keyword || chip.shortLabel, W - 244, 1356, 124, p.seal);
 

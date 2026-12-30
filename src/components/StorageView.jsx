@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { ArrowLeft, Lock, Eye, Trash2, Plus, X, Mail, ExternalLink } from 'lucide-react';
-import { SITUATION_CHIPS, getFermentationStage } from '../utils/luck_logic';
+import { SITUATION_CHIPS, getFermentationStage, getTomorrowIljin } from '../utils/luck_logic';
 import { getLocalOrders, ORDER_STATUS_META } from '../utils/orderStore';
 import { Bridge } from '../utils/bridge';
 
@@ -28,6 +28,7 @@ const StorageView = ({
     const [activePeekItem, setActivePeekItem] = useState(null);
     const [isHoldingPeek, setIsHoldingPeek] = useState(false);
     const [physicalOrders, setPhysicalOrders] = useState(getLocalOrders);
+    const tomorrowIljin = getTomorrowIljin();
 
     useEffect(() => {
         const refresh = () => setPhysicalOrders(getLocalOrders());
@@ -88,9 +89,14 @@ const StorageView = ({
                         <div className="text-xs font-bold text-hanji-celadon mb-1">PRIVATE VAULT · 나만의 비밀 보관함</div>
                         <h1 className="font-serif text-2xl font-bold text-hanji-ink">품고 있는 비밀 부적</h1>
                     </div>
-                    <p className="text-xs text-hanji-muted">
-                        평소엔 모두 봉인되어 있습니다.<br className="hidden sm:inline" /> 나 혼자 꾹 누를 때만 조용히 열립니다.
-                    </p>
+                    <div className="space-y-1.5 sm:text-right">
+                        <p className="text-xs text-hanji-muted">
+                            평소엔 모두 간직되어 있으며, 나 혼자 꾹 누를 때만 조용히 열립니다.
+                        </p>
+                        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-hanji-celadon-soft/80 border border-hanji-celadon/25 text-[11px] font-bold text-hanji-celadon tabular-nums">
+                            <span>다음 새 부적 개방 · 내일 {tomorrowIljin.nameKr}({tomorrowIljin.hanja} · 00:00)</span>
+                        </div>
+                    </div>
                 </section>
 
                 {savedTalismans.length === 0 ? (
