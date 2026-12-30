@@ -31,7 +31,10 @@ const loadKakaoSdk = () => {
         script.src = 'https://developers.kakao.com/sdk/js/kakao.min.js';
         script.async = true;
         script.onload = () => resolve(Boolean(window.Kakao));
-        script.onerror = () => resolve(false);
+        script.onerror = () => {
+            kakaoSdkPromise = null;
+            resolve(false);
+        };
         document.head.appendChild(script);
     });
     return kakaoSdkPromise;
@@ -59,12 +62,14 @@ function UserApp() {
     const [incomingGift, setIncomingGift] = useState(null);
 
     const [isLoggedIn, setIsLoggedIn] = useState(() => localStorage.getItem('gaewoon_logged_in') === 'true');
+    const [dailyAlertAgreed, setDailyAlertAgreed] = useState(() => localStorage.getItem('gaewoon_daily_alert_agreed') === 'true');
     const [savedTalismans, setSavedTalismans] = useState([]);
     const [ownershipModal, setOwnershipModal] = useState({ show: false, mode: 'issue', imageData: null, situationId: null });
     const [pendingSajuForm, setPendingSajuForm] = useState(null);
     const [legalModal, setLegalModal] = useState({ open: false, tab: 'terms' });
     const [toast, setToast] = useState(null);
     const toastTimerRef = useRef(null);
+    const authInFlightRef = useRef(false);
 
     const openLegal = useCallback((tab = 'terms') => {
         setLegalModal({ open: true, tab });
@@ -229,38 +234,42 @@ function UserApp() {
             isPermanent: true,
         };
 
+        let nextCount = 0;
         setSavedTalismans((prev) => {
             // 2안: 동일 지문 중복 저장 최종 차단
             if (ownedItem.fingerprint && prev.some((i) => i.fingerprint === ownedItem.fingerprint)) {
+                nextCount = prev.length;
                 return prev;
             }
             const nextList = [ownedItem, ...prev.filter((i) => i.id !== ownedItem.id)];
-            // Firestore 회원 활동 통계 비동기 동기화 (일일 안내 타겟팅용)
-            (async () => {
-                try {
-                    const [{ auth, firestore }, { doc, setDoc }] = await Promise.all([
-                        import('./firebase'),
-                        import('firebase/firestore'),
-                    ]);
-                    if (auth.currentUser) {
-                        await setDoc(
-                            doc(firestore, 'users', auth.currentUser.uid),
-                            {
-                                talismanCount: nextList.length,
-                                mainGoal: ownedItem.situationId || 'peace',
-                                lastIssuedIljin: ownedItem.issuedIljin?.nameKr || getTodayIljin().nameKr,
-                                lastIssuedAt: new Date(),
-                                lastLogin: new Date(),
-                            },
-                            { merge: true }
-                        );
-                    }
-                } catch {
-                    // Non-critical sync skip
-                }
-            })();
+            nextCount = nextList.length;
             return nextList;
         });
+
+        // Firestore 회원 활동 통계 비동기 동기화 (state 업데이터 외부에서 실행)
+        (async () => {
+            try {
+                const [{ auth, firestore }, { doc, setDoc }] = await Promise.all([
+                    import('./firebase'),
+                    import('firebase/firestore'),
+                ]);
+                if (auth.currentUser) {
+                    await setDoc(
+                        doc(firestore, 'users', auth.currentUser.uid),
+                        {
+                            talismanCount: nextCount || 1,
+                            mainGoal: ownedItem.situationId || 'ward',
+                            lastIssuedIljin: ownedItem.issuedIljin?.nameKr || getTodayIljin().nameKr,
+                            lastIssuedAt: new Date(),
+                            lastLogin: new Date(),
+                        },
+                        { merge: true }
+                    );
+                }
+            } catch {
+                // Non-critical sync skip
+            }
+        })();
         sessionStorage.removeItem(PENDING_OWNERSHIP_KEY);
 
         showToast(
@@ -288,16 +297,20 @@ function UserApp() {
         }
     };
 
-    const handleKakaoOwnershipLogin = async (dailyAlertAgreed = true) => {
+    const handleKakaoOwnershipLogin = async (alertAgreed = false) => {
+        if (authInFlightRef.current) return;
+        authInFlightRef.current = true;
         const modalMode = ownershipModal.mode || 'save';
         const pendingImage = ownershipModal.imageData;
 
         const completeAuth = async () => {
+            authInFlightRef.current = false;
             setIsLoggedIn(true);
+            setDailyAlertAgreed(Boolean(alertAgreed));
             localStorage.setItem('gaewoon_logged_in', 'true');
-            localStorage.setItem('gaewoon_daily_alert_agreed', dailyAlertAgreed ? 'true' : 'false');
+            localStorage.setItem('gaewoon_daily_alert_agreed', alertAgreed ? 'true' : 'false');
             setOwnershipModal({ show: false, mode: 'issue', imageData: null, situationId: null });
-            if (dailyAlertAgreed) {
+            if (alertAgreed) {
                 try {
                     const { scheduleLuckyTimeNotification } = await import('./utils/notification');
                     await scheduleLuckyTimeNotification().catch(() => {});
@@ -327,6 +340,7 @@ function UserApp() {
             if (import.meta.env.DEV) {
                 await completeAuth();
             } else {
+                authInFlightRef.current = false;
                 showToast('카카오 로그인을 준비 중입니다. 잠시 후 다시 시도해 주세요.');
             }
             return;
@@ -356,19 +370,21 @@ function UserApp() {
                                         nickname,
                                         ...(kakaoEmail ? { email: kakaoEmail } : {}),
                                         firebaseUid: user.uid,
-                                        dailyAlertAgreed: Boolean(dailyAlertAgreed),
-                                        dailyAlertAgreedAt: dailyAlertAgreed ? new Date() : null,
-                                        mainGoal: selectedSituation || 'peace',
+                                        dailyAlertAgreed: Boolean(alertAgreed),
+                                        ...(alertAgreed
+                                            ? { dailyAlertAgreedAt: new Date() }
+                                            : { dailyAlertRevokedAt: new Date() }),
+                                        mainGoal: selectedSituation || 'ward',
                                         lastIssuedIljin: todayIljin.nameKr,
                                         talismanCount: savedTalismans.length,
                                         lastLogin: new Date(),
-                                        status: 'Active',
                                     };
                                     if (!snap.exists()) {
                                         await setDoc(userRef, {
                                             ...basePayload,
                                             createdAt: new Date(),
                                             tier: 'free',
+                                            status: 'Active',
                                         });
                                     } else {
                                         await setDoc(userRef, basePayload, { merge: true });
@@ -379,18 +395,46 @@ function UserApp() {
                             })();
                             await completeAuth();
                         } catch {
+                            authInFlightRef.current = false;
                             showToast('로그인 처리 중 문제가 발생했습니다. 다시 시도해 주세요.');
                         }
                     },
                     fail: () => {
+                        authInFlightRef.current = false;
                         showToast('카카오 정보를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.');
                     },
                 });
             },
             fail: () => {
+                authInFlightRef.current = false;
                 showToast('로그인이 취소되었습니다. 비로그인 상태로 계속 이용하실 수 있습니다.');
             },
         });
+    };
+
+    const handleToggleDailyAlert = async () => {
+        const next = !dailyAlertAgreed;
+        setDailyAlertAgreed(next);
+        localStorage.setItem('gaewoon_daily_alert_agreed', next ? 'true' : 'false');
+        try {
+            const [{ auth, firestore }, { doc, setDoc }] = await Promise.all([
+                import('./firebase'),
+                import('firebase/firestore'),
+            ]);
+            if (auth.currentUser) {
+                await setDoc(
+                    doc(firestore, 'users', auth.currentUser.uid),
+                    {
+                        dailyAlertAgreed: next,
+                        ...(next ? { dailyAlertAgreedAt: new Date() } : { dailyAlertRevokedAt: new Date() }),
+                    },
+                    { merge: true }
+                );
+            }
+        } catch {
+            // Non-critical sync skip
+        }
+        showToast(next ? '매일 아침 일진 개운 안내 수신을 켰습니다.' : '일일 개운 안내 수신을 해제했습니다.');
     };
 
     const handleLogout = async () => {
@@ -433,8 +477,10 @@ function UserApp() {
             // Non-critical cleanup
         }
         setIsLoggedIn(false);
+        setDailyAlertAgreed(false);
         setSavedTalismans([]);
         localStorage.removeItem('gaewoon_logged_in');
+        localStorage.removeItem('gaewoon_daily_alert_agreed');
         localStorage.removeItem('gaewoon_talismans');
         sessionStorage.removeItem(PENDING_OWNERSHIP_KEY);
         showToast('보관함 탈퇴 및 기기 내 정보가 모두 삭제되었습니다.');
@@ -525,6 +571,8 @@ function UserApp() {
                     <StorageView
                         savedTalismans={savedTalismans}
                         isLoggedIn={isLoggedIn}
+                        dailyAlertAgreed={dailyAlertAgreed}
+                        onToggleDailyAlert={handleToggleDailyAlert}
                         onBack={() => setView('hook')}
                         onStartNew={() => setView('hook')}
                         onDelete={handleDelete}
@@ -542,7 +590,10 @@ function UserApp() {
                         mode={ownershipModal.mode}
                         onKakaoLogin={handleKakaoOwnershipLogin}
                         onOpenLegal={openLegal}
-                        onClose={() => setOwnershipModal({ show: false, mode: 'issue', imageData: null, situationId: null })}
+                        onClose={() => {
+                            setPendingSajuForm(null);
+                            setOwnershipModal({ show: false, mode: 'issue', imageData: null, situationId: null });
+                        }}
                     />
                 )}
 

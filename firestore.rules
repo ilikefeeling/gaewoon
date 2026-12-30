@@ -34,9 +34,18 @@ service cloud.firestore {
       allow read, update, delete: if isAdmin();
     }
 
-    // 회원 문서: 본인 또는 관리자만 접근
+    // 회원 문서: 본인 또는 관리자만 접근 (일반 사용자는 status/tier/createdAt 임의 변조 차단)
     match /users/{userId} {
-      allow read, write: if isAdmin() || (request.auth != null && request.auth.uid == userId);
+      allow read, delete: if isAdmin() || (request.auth != null && request.auth.uid == userId);
+      allow create: if request.auth != null &&
+        request.auth.uid == userId &&
+        request.resource.data.status == 'Active' &&
+        request.resource.data.tier == 'free';
+      allow update: if isAdmin() || (
+        request.auth != null &&
+        request.auth.uid == userId &&
+        !request.resource.data.diff(resource.data).affectedKeys().hasAny(['status', 'tier', 'createdAt'])
+      );
     }
 
     // 기타 경로 기본 차단

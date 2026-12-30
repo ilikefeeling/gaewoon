@@ -2,11 +2,28 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { collection, doc, getDocs, orderBy, query, updateDoc } from 'firebase/firestore';
 import { Bell, Download } from 'lucide-react';
 import { firestore } from '../../firebase';
-import { getActiveWishTree } from '../../utils/luck_logic';
+import { SITUATION_CHIPS, getActiveWishTree } from '../../utils/luck_logic';
 
 const formatTs = (val) => {
     const d = val?.toDate ? val.toDate() : val?.seconds ? new Date(val.seconds * 1000) : val ? new Date(val) : null;
     return d && !Number.isNaN(d.getTime()) ? d.toLocaleDateString('ko-KR') : '-';
+};
+
+const formatDateTime = (val) => {
+    const d = val?.toDate ? val.toDate() : val?.seconds ? new Date(val.seconds * 1000) : val ? new Date(val) : null;
+    return d && !Number.isNaN(d.getTime()) ? d.toISOString().slice(0, 16).replace('T', ' ') : '-';
+};
+
+const resolveGoalDisplay = (mainGoal, wishTree) => {
+    const chip = SITUATION_CHIPS.find((c) => c.id === mainGoal);
+    if (chip) {
+        return { icon: chip.hanja, label: chip.label, color: 'text-rose-300' };
+    }
+    const legacy = wishTree?.[mainGoal] || wishTree?.wealth;
+    if (legacy) {
+        return { icon: legacy.icon, label: legacy.label.split('(')[0].trim(), color: legacy.color };
+    }
+    return { icon: '德', label: mainGoal || '마음의 평온', color: 'text-gray-300' };
 };
 
 const UsersPage = () => {
@@ -39,9 +56,10 @@ const UsersPage = () => {
                         lastLogin: formatTs(data.lastLogin),
                         lastIssuedIljin: data.lastIssuedIljin || '-',
                         dailyAlertAgreed: Boolean(data.dailyAlertAgreed),
+                        dailyAlertAgreedAt: formatDateTime(data.dailyAlertAgreedAt),
                         talismans: Number(data.talismanCount || 0),
                         status: data.status || 'Active',
-                        mainGoal: data.mainGoal || 'peace',
+                        mainGoal: data.mainGoal || 'ward',
                     });
                 });
                 setUsers(loadedUsers);
@@ -63,20 +81,30 @@ const UsersPage = () => {
     );
 
     const handleDownloadCsv = () => {
+        const ok = window.confirm(
+            '개인정보(이메일·카카오ID)가 포함된 파일입니다. 일일 개운 안내 발송 목적 외 사용·보관을 금지합니다. 다운로드하시겠습니까?'
+        );
+        if (!ok) return;
+
         const targets = users.filter((u) => u.dailyAlertAgreed && u.status !== 'Banned');
-        const headers = ['UID', '닉네임', '카카오ID', '이메일', '주관심사', '최근발행일진', '보관수', '가입일', '최근로그인'];
+        const headers = ['UID', '닉네임', '카카오ID', '이메일', '주관심사', '최근발행일진', '보관수', '수신동의일시', '가입일', '최근로그인'];
         const rows = targets.map((u) => [
             u.id,
             u.name,
             u.kakaoId,
             u.email,
-            u.mainGoal,
+            resolveGoalDisplay(u.mainGoal, WISH_TREE).label,
             u.lastIssuedIljin,
             u.talismans,
+            u.dailyAlertAgreedAt,
             u.joined,
             u.lastLogin,
         ]);
-        const escapeCell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+        const escapeCell = (v) => {
+            let s = String(v ?? '');
+            if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
+            return `"${s.replace(/"/g, '""')}"`;
+        };
         const csv = '\uFEFF' + [headers, ...rows].map((r) => r.map(escapeCell).join(',')).join('\n');
         const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
         const url = URL.createObjectURL(blob);
@@ -84,18 +112,22 @@ const UsersPage = () => {
         a.href = url;
         a.download = `thethek-daily-alert-users-${new Date().toISOString().slice(0, 10)}.csv`;
         a.click();
-        URL.revokeObjectURL(url);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
     };
 
     const handleBan = async (id) => {
         const target = users.find((u) => u.id === id);
         if (!target) return;
         const nextStatus = target.status === 'Banned' ? 'Active' : 'Banned';
+        if (nextStatus === 'Banned' && !window.confirm(`'${target.name}' 회원을 정지(Banned) 처리하시겠습니까?`)) {
+            return;
+        }
         setUsers((prev) => prev.map((u) => (u.id === id ? { ...u, status: nextStatus } : u)));
         try {
             await updateDoc(doc(firestore, 'users', id), { status: nextStatus });
         } catch (e) {
-            console.warn('Firestore user status update skipped/failed:', e?.message);
+            console.warn('Firestore user status update failed, rolling back:', e?.message);
+            setUsers((prev) => prev.map((u) => (u.id === id ? { ...u, status: target.status } : u)));
         }
     };
 
@@ -112,6 +144,7 @@ const UsersPage = () => {
                 <div className="flex items-center gap-2">
                     <button
                         type="button"
+                        aria-pressed={alertFilter === 'agreed'}
                         onClick={() => setAlertFilter((prev) => (prev === 'all' ? 'agreed' : 'all'))}
                         className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition-colors inline-flex items-center gap-1.5 ${
                             alertFilter === 'agreed'
@@ -157,13 +190,14 @@ const UsersPage = () => {
                                     </td>
                                 </tr>
                             ) : filteredUsers.map((user) => {
-                                const goal = WISH_TREE[user.mainGoal] || WISH_TREE.wealth;
+                                const goal = resolveGoalDisplay(user.mainGoal, WISH_TREE);
+                                const initialChar = (user.name || '?').trim().charAt(0) || '?';
                                 return (
                                     <tr key={user.id} className="hover:bg-gray-700/30 transition-colors">
                                         <td className="px-5 py-4">
                                             <div className="flex items-center">
                                                 <div className="w-8 h-8 rounded-full bg-gradient-to-br from-indigo-500 to-purple-500 flex items-center justify-center text-xs text-white font-bold mr-3">
-                                                    {user.name.charAt(0)}
+                                                    {initialChar}
                                                 </div>
                                                 <div>
                                                     <div className="font-medium text-white text-sm">{user.name}</div>
@@ -173,8 +207,8 @@ const UsersPage = () => {
                                         </td>
                                         <td className="px-5 py-4">
                                             <span className={`flex items-center text-sm font-bold ${goal.color}`}>
-                                                <span className="mr-1.5 text-base">{goal.icon}</span>
-                                                {goal.label.split('(')[0].trim()}
+                                                <span className="mr-1.5 text-base font-serif">{goal.icon}</span>
+                                                {goal.label}
                                             </span>
                                         </td>
                                         <td className="px-5 py-4">
@@ -191,7 +225,7 @@ const UsersPage = () => {
                                         <td className="px-5 py-4 text-gray-300 text-xs">{user.lastIssuedIljin}</td>
                                         <td className="px-5 py-4 text-gray-300 text-xs">
                                             <div>{user.joined}</div>
-                                            <div className="text-gray-500">최근 {user.lastLogin}</div>
+                                            <div className="text-gray-400">최근 {user.lastLogin}</div>
                                         </td>
                                         <td className="px-5 py-4 text-center text-gray-300 text-sm tabular-nums">{user.talismans}</td>
                                         <td className="px-5 py-4">

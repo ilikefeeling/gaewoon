@@ -330,12 +330,12 @@ const SajuInputStep = ({
                                 className="w-full py-4 px-6 rounded-2xl sunrise-cta text-white font-bold text-base disabled:opacity-45 flex items-center justify-center gap-2 shadow-hanji-lg transition-transform active:scale-[0.98]"
                             >
                                 <Sun className="w-4 h-4 text-[#FFF3C4]" aria-hidden="true" />
-                                <span>부적 만들고 조용히 간직하기</span>
+                                <span>무료 부적 발행하고 간직하기</span>
                                 <ChevronRight className="w-4 h-4" aria-hidden="true" />
                             </button>
                             <p className="flex items-center justify-center gap-1.5 text-[11px] text-hanji-muted text-center">
                                 <ShieldCheck className="w-3.5 h-3.5 text-hanji-celadon shrink-0" aria-hidden="true" />
-                                <span>사주 정보는 기기 내 무료 제작에만 쓰이며, 실물 등기 주문 시에만 제작용 요약 정보가 암호화 전송됩니다</span>
+                                <span>무료 맞춤 발행 · 비로그인 시 카카오 1초 확인 후 바로 간직됩니다 (외부 비공개)</span>
                             </p>
                         </div>
                     )}

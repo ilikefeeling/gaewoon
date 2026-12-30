@@ -120,7 +120,8 @@ const HookLanding = ({
 
     // 3.8초 간격 단조 증가 회전 (0->1->2->...->6->7: 끝에서 튀는 현상 없이 360도 연속 회전!)
     useEffect(() => {
-        if (isPaused || manualPaused) return undefined;
+        const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+        if (reduced || isPaused || manualPaused) return undefined;
 
         const timer = setInterval(() => {
             setRotationStep((prev) => prev + 1);
@@ -457,7 +458,7 @@ const HookLanding = ({
                             onClick={toggleReelPlay}
                             aria-label={isReelPlaying ? '릴스 일시정지' : '릴스 재생'}
                             aria-pressed={!isReelPlaying}
-                            className="absolute bottom-3.5 left-3.5 w-9 h-9 rounded-full bg-black/55 hover:bg-black/75 backdrop-blur-sm text-white flex items-center justify-center transition-colors"
+                            className="absolute bottom-3.5 left-3.5 w-10 h-10 rounded-full bg-black/55 hover:bg-black/75 backdrop-blur-sm text-white flex items-center justify-center transition-colors"
                         >
                             {isReelPlaying ? <Pause className="w-3.5 h-3.5" aria-hidden="true" /> : <Play className="w-3.5 h-3.5" aria-hidden="true" />}
                         </button>

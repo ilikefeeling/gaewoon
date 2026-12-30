@@ -4,7 +4,7 @@ import { SITUATION_CHIPS } from '../utils/luck_logic';
 
 // 무료 발행 직전 또는 비밀 보관함 영구 간직 시 뜨는 카카오 1초 로그인 모달
 const OwnershipAuthModal = ({ talisman, situationId, mode = 'issue', onKakaoLogin, onOpenLegal, onClose }) => {
-    const [dailyAlertAgreed, setDailyAlertAgreed] = useState(true);
+    const [dailyAlertAgreed, setDailyAlertAgreed] = useState(false);
 
     useEffect(() => {
         const handleEsc = (e) => {
@@ -29,7 +29,7 @@ const OwnershipAuthModal = ({ talisman, situationId, mode = 'issue', onKakaoLogi
                 if (e.target === e.currentTarget) onClose();
             }}
         >
-            <div className="w-full max-w-md bg-hanji-surface rounded-t-3xl sm:rounded-3xl p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-hanji-lg border border-hanji-border animate-slide-up space-y-5 relative">
+            <div className="w-full max-w-md max-h-[90vh] overflow-y-auto custom-scroll bg-hanji-surface rounded-t-3xl sm:rounded-3xl p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-hanji-lg border border-hanji-border animate-slide-up space-y-5 relative">
                 <button
                     type="button"
                     onClick={onClose}
@@ -66,7 +66,7 @@ const OwnershipAuthModal = ({ talisman, situationId, mode = 'issue', onKakaoLogi
                         </h3>
                         <p className="text-xs text-hanji-muted leading-relaxed">
                             {isIssueMode
-                                ? '사주 만세력 판독이 완료되었습니다. 카카오 1초 로그인으로 고유 부적을 무료 발행하고 내 보관함에 안전하게 기록합니다.'
+                                ? '사주에 꼭 맞춘 고유 도안이 준비되었습니다. 카카오 1초 로그인으로 지금 무료 발행하고, 나만의 비밀 보관함에 안전하게 간직하세요.'
                                 : '카카오 1초 로그인으로 내 비밀 보관함에 안전하게 보관하고, 매일 조용히 꾹 눌러 기운을 발효시켜 보세요.'}
                         </p>
                     </div>
@@ -76,15 +76,15 @@ const OwnershipAuthModal = ({ talisman, situationId, mode = 'issue', onKakaoLogi
                 <ul className="rounded-2xl bg-hanji-bg border border-hanji-border p-3.5 space-y-2 text-xs font-medium text-hanji-ink">
                     <li className="flex items-center gap-2">
                         <ShieldCheck className="w-4 h-4 text-hanji-celadon shrink-0" aria-hidden="true" />
-                        <span>남에게 절대 노출되지 않는 꾹 눌러 엿보기(Hold-to-Peek) 보관</span>
+                        <span>남에게 보이지 않고 나만 꾹 눌러 확인하는 100% 비공개 보관</span>
                     </li>
                     <li className="flex items-center gap-2">
                         <ShieldCheck className="w-4 h-4 text-hanji-celadon shrink-0" aria-hidden="true" />
-                        <span>매일 자정(00:00) 바뀌는 새 일진(60갑자) 기운에 맞춰 재발행 가능</span>
+                        <span>매일 바뀌는 새 일진(60갑자) 기운에 맞춰 새 도안 발행 가능</span>
                     </li>
                 </ul>
 
-                {/* 일일 개운 안내 수신 동의 (선택) */}
+                {/* 일일 개운 안내 수신 동의 (선택 · 기본 미체크 · 오전 8시 이후 발송) */}
                 <label className="flex items-start gap-2.5 p-3 rounded-2xl bg-hanji-celadon-soft/45 border border-hanji-celadon/25 cursor-pointer select-none">
                     <input
                         type="checkbox"
@@ -95,9 +95,9 @@ const OwnershipAuthModal = ({ talisman, situationId, mode = 'issue', onKakaoLogi
                     <span className="text-xs text-hanji-ink leading-relaxed">
                         <span className="font-bold inline-flex items-center gap-1">
                             <Bell className="w-3.5 h-3.5 text-hanji-celadon" aria-hidden="true" />
-                            매일 새 일진(00:00) 개운 안내 받기
+                            매일 아침 새 일진 개운 안내 받기
                         </span>{' '}
-                        <span className="text-hanji-muted">(선택 · 언제든 해제 가능)</span>
+                        <span className="text-hanji-muted">(선택 · 오전 8시 이후 발송 · 언제든 해제)</span>
                     </span>
                 </label>
 
@@ -123,7 +123,7 @@ const OwnershipAuthModal = ({ talisman, situationId, mode = 'issue', onKakaoLogi
                         <button type="button" onClick={() => onOpenLegal?.('privacy')} className="underline font-semibold hover:text-hanji-celadon">
                             개인정보처리방침
                         </button>
-                        (카카오 회원번호·닉네임 수집, 탈퇴 시 파기)에 동의합니다.
+                        (카카오 회원번호·닉네임·[선택]이메일 수집, 탈퇴 시 파기)에 동의합니다.
                     </p>
                     <button
                         type="button"

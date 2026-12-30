@@ -15,6 +15,8 @@ const resolveChip = (item) => {
 const StorageView = ({
     savedTalismans,
     isLoggedIn,
+    dailyAlertAgreed = false,
+    onToggleDailyAlert,
     onBack,
     onStartNew,
     onDelete,
@@ -261,9 +263,22 @@ const StorageView = ({
                     </section>
                 )}
 
-                {/* 로그인 상태일 때만 노출되는 초미니 로그아웃 · 탈퇴 경로 */}
+                {/* 로그인 상태일 때만 노출되는 초미니 일일 안내 수신 설정 · 로그아웃 · 탈퇴 경로 */}
                 {isLoggedIn && (
                     <div className="pt-2 pb-4 flex flex-wrap items-center justify-center gap-2 text-[11px] text-hanji-muted">
+                        {onToggleDailyAlert && (
+                            <>
+                                <button
+                                    type="button"
+                                    aria-pressed={dailyAlertAgreed}
+                                    onClick={onToggleDailyAlert}
+                                    className="py-1.5 px-1.5 hover:text-hanji-celadon transition-colors font-semibold"
+                                >
+                                    일일 개운 안내: {dailyAlertAgreed ? '수신 중 (해제)' : '꺼짐 (켜기)'}
+                                </button>
+                                <span aria-hidden="true">·</span>
+                            </>
+                        )}
                         <button type="button" onClick={onLogout} className="py-1.5 px-1.5 hover:text-hanji-ink transition-colors">
                             로그아웃
                         </button>
