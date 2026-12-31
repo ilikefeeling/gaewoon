@@ -3,6 +3,7 @@ import { ArrowLeft, Lock, Eye, ShieldCheck, RefreshCw, Check, Fingerprint, Send,
 import { SITUATION_CHIPS, getTodayIljin, getFermentationStage } from '../utils/luck_logic';
 import { renderTalismanToCanvas } from '../utils/talismanEngine';
 import { getBankConfig, syncBankConfigFromCloud, createPhysicalOrder } from '../utils/orderStore';
+import { trackEvent } from '../utils/seoAnalytics';
 import { Bridge } from '../utils/bridge';
 
 export const ChargeRitual = ({ situationId, sajuProfile, onComplete, onCancel }) => {
@@ -597,6 +598,11 @@ export const TalismanReveal = ({
                                             ...mailForm,
                                         });
                                         setCompletedOrder(order);
+                                        trackEvent('purchase_request', {
+                                            currency: 'KRW',
+                                            value: order.amount || 50000,
+                                            situation_id: talisman.situationId,
+                                        });
                                         if (onShowToast) onShowToast(`주문번호 ${order.id} 접수 완료!`);
                                     } catch (err) {
                                         setOrderError(err?.message || '주문 접수에 실패했습니다. 잠시 후 다시 시도해 주세요.');

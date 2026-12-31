@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef, Suspense, lazy } from 'react';
 import HookLanding from './components/HookLanding';
+import { trackEvent } from './utils/seoAnalytics';
 import {
     SITUATION_CHIPS,
     RECIPIENT_PROFILES,
@@ -141,7 +142,11 @@ function UserApp() {
         const existing = savedTalismans.find((item) => item.fingerprint && item.fingerprint === fingerprint);
         if (existing) {
             showToast(`오늘 ${todayIljin.nameKr}(${todayIljin.hanja})에 이미 간직 중인 부적이 있습니다. 내일 ${tomorrowIljin.nameKr}(00:00)에 새로 발행해 보세요.`);
-            setView('storage');
+            trackEvent('save_talisman', {
+            situation_id: ownedItem.situationId,
+            is_received_gift: Boolean(ownedItem.isReceivedGift),
+        });
+        setView('storage');
             return;
         }
         // 무료 발행 직전 카카오 1초 로그인 게이트 (미로그인 시 회원 기록 및 일일 안내 동의 확보)
@@ -198,6 +203,11 @@ function UserApp() {
             peekDays: 1,
             lastPeekDate: new Date().toDateString(),
             createdAt: Date.now(),
+        });
+        trackEvent('generate_talisman', {
+            situation_id: selectedSituation,
+            target_mode: targetMode,
+            iljin: todayIljin.nameKr,
         });
         setView('reveal');
     };
@@ -277,6 +287,10 @@ function UserApp() {
                 ? `${ownedItem.recipientName} 님의 마음을 내 비밀 보관함에 대신 품어두었습니다.`
                 : '내 비밀 보관함에 고이 간직되었습니다.'
         );
+        trackEvent('save_talisman', {
+            situation_id: ownedItem.situationId,
+            is_received_gift: Boolean(ownedItem.isReceivedGift),
+        });
         setView('storage');
     }, [showToast]);
 
@@ -307,6 +321,7 @@ function UserApp() {
             authInFlightRef.current = false;
             setIsLoggedIn(true);
             setDailyAlertAgreed(Boolean(alertAgreed));
+            trackEvent('login', { method: 'kakao', daily_alert_agreed: Boolean(alertAgreed) });
             localStorage.setItem('gaewoon_logged_in', 'true');
             localStorage.setItem('gaewoon_daily_alert_agreed', alertAgreed ? 'true' : 'false');
             setOwnershipModal({ show: false, mode: 'issue', imageData: null, situationId: null });

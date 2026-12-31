@@ -35,20 +35,43 @@
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
-        "@type": "WebApplication",
-        "name": "THE 덕",
-        "alternateName": "Thethek",
-        "url": "https://www.thethek.com/",
-        "image": "https://www.thethek.com/og-image.png?v=7",
-        "inLanguage": "ko",
-        "applicationCategory": "LifestyleApplication",
-        "operatingSystem": "Web",
-        "description": "남에게 보이지 않을 때 기운이 발효됩니다. 내 사주팔자에 맞춰 조용히 만들고 꾹 눌러 나만 확인하는 비밀 간직함.",
-        "offers": {
-          "@type": "Offer",
-          "price": "0",
-          "priceCurrency": "KRW"
-        }
+        "@graph": [
+          {
+            "@type": "Organization",
+            "@id": "https://www.thethek.com/#organization",
+            "name": "THE 덕 (Thethek)",
+            "alternateName": ["THE 덕", "The 德", "Thethek"],
+            "url": "https://www.thethek.com/",
+            "logo": "https://www.thethek.com/icon-512.png",
+            "sameAs": ["https://www.instagram.com/ilike22333/"]
+          },
+          {
+            "@type": "WebSite",
+            "@id": "https://www.thethek.com/#website",
+            "url": "https://www.thethek.com/",
+            "name": "THE 덕 (Thethek)",
+            "inLanguage": "ko-KR",
+            "publisher": { "@id": "https://www.thethek.com/#organization" }
+          },
+          {
+            "@type": "WebApplication",
+            "@id": "https://www.thethek.com/#webapp",
+            "name": "THE 덕",
+            "alternateName": "Thethek",
+            "url": "https://www.thethek.com/",
+            "image": "https://www.thethek.com/og-image.png?v=7",
+            "inLanguage": "ko",
+            "applicationCategory": "LifestyleApplication",
+            "operatingSystem": "Web",
+            "description": "남에게 보이지 않을 때 기운이 발효됩니다. 내 사주팔자에 맞춰 조용히 만들고 꾹 눌러 나만 확인하는 비밀 간직함.",
+            "publisher": { "@id": "https://www.thethek.com/#organization" },
+            "offers": {
+              "@type": "Offer",
+              "price": "0",
+              "priceCurrency": "KRW"
+            }
+          }
+        ]
       }
     </script>
 </head>

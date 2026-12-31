@@ -1,6 +1,7 @@
-import React, { Suspense, lazy } from 'react';
-import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import React, { Suspense, lazy, useEffect } from 'react';
+import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import UserApp from './UserApp';
+import { syncCanonicalAndRobots } from './utils/seoAnalytics';
 
 // 관리자 청크 코드 스플리팅 (일반 사용자 초기 번들 경량화)
 const AdminLayout = lazy(() => import('./admin/AdminLayout'));
@@ -43,10 +44,19 @@ const AdminFallback = () => (
     </div>
 );
 
+const RouteSeoSync = () => {
+    const location = useLocation();
+    useEffect(() => {
+        syncCanonicalAndRobots(location.pathname);
+    }, [location.pathname]);
+    return null;
+};
+
 function App() {
     return (
         <ErrorBoundary>
             <Router>
+                <RouteSeoSync />
                 <Routes>
                     <Route path="/" element={<UserApp />} />
                     <Route
